@@ -64,6 +64,15 @@ web = ["dep:wasm-bindgen", "dep:wasm-bindgen-futures", "dep:js-sys", "dep:web-sy
 # gRPC server-streaming calls (Dwellir's MarketStreaming): protobuf, HTTP/2 and the typed
 # messages, with no I/O and no dependencies. With `native`, a TLS stream over tokio.
 grpc = []
+# gRPC on Cloudflare Workers, over a socket from `connect()` in `cloudflare:sockets`. wasm32 only.
+workers = [
+    "web",
+    "grpc",
+    "web-sys/ReadableStream",
+    "web-sys/ReadableStreamDefaultReader",
+    "web-sys/WritableStream",
+    "web-sys/WritableStreamDefaultWriter",
+]
 # The transports refuse whatever is signed: a post to `/exchange` and a raw HyperEVM transaction
 # come back as `TransportError::Offline` before anything goes out. For a dependent's test build,
 # as a dev-dependency feature, so no test can move money.

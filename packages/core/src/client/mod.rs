@@ -1,6 +1,6 @@
 //! Connecting to Hyperliquid: the [`Client`] that reads, signs and sends over one network's
-//! rate-limited `/info` and `/exchange` ([`http`]), the networks, HyperEVM ([`evm`]), and the
-//! native and browser wires and websockets.
+//! rate-limited `/info` and `/exchange` ([`http`]), the networks, HyperEVM ([`evm`]), the native
+//! and browser wires and websockets, and gRPC streams on native targets and in Cloudflare Workers.
 
 pub mod evm;
 pub mod http;
@@ -9,6 +9,8 @@ pub mod native;
 pub mod network;
 #[cfg(feature = "web")]
 pub mod web;
+#[cfg(feature = "workers")]
+pub mod workers;
 
 use crate::account::SignError;
 #[cfg(feature = "sign")]
