@@ -23,13 +23,28 @@ struct Limiter {
 pub(crate) struct Api<H> {
     http: H,
     network: Network,
+    /// Where reads go instead of the network's `/info`, such as a node provider's.
+    info_url: Option<String>,
     clock: Clock,
     limiter: Mutex<Limiter>,
 }
 
 impl<H: Http> Api<H> {
     pub(crate) fn new(http: H, network: Network, clock: Clock) -> Self {
-        Api { http, network, clock, limiter: Mutex::new(Limiter::default()) }
+        Api { http, network, info_url: None, clock, limiter: Mutex::new(Limiter::default()) }
+    }
+
+    /// Reads go to `url` instead of the network's `/info`.
+    pub(crate) fn set_info_url(&mut self, url: String) {
+        self.info_url = Some(url);
+    }
+
+    /// Where reads go: the URL set with [`Api::set_info_url`], else the network's `/info`.
+    pub(crate) fn info_url(&self) -> String {
+        match &self.info_url {
+            Some(url) => url.clone(),
+            None => format!("{}{INFO}", self.network.api_url()),
+        }
     }
 
     #[must_use]
@@ -81,7 +96,11 @@ impl<H: Http> Transport for Api<H> {
             }
             ticket
         };
-        let request = Request::post_json(format!("{}{path}", self.network.api_url()), body);
+        let url = match is_read {
+            true => self.info_url(),
+            false => format!("{}{path}", self.network.api_url()),
+        };
+        let request = Request::post_json(url, body);
         let answer = self.http.send(request).await;
         let now = (self.clock)();
         let mut limiter = self.limiter();

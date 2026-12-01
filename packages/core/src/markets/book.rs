@@ -28,6 +28,12 @@ impl Precision {
         }
     }
 
+    /// `nSigFigs` and `mantissa`, each `None` when not asked for.
+    #[cfg(feature = "grpc")]
+    pub(crate) const fn parts(self) -> (Option<u32>, Option<u32>) {
+        (self.figures, self.step)
+    }
+
     /// `mantissa`: 1, 2 or 5, and only at five figures.
     #[must_use]
     pub const fn step(self, step: u32) -> Option<Precision> {

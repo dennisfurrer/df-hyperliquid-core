@@ -90,6 +90,31 @@ impl<H: Http, S> Client<H, S> {
         self
     }
 
+    /// Sends every read to `url` instead of the network's `/info`: a node provider that serves the
+    /// same protocol, such as Dwellir ([`crate::dwellir::info_url`]). Actions still go to the
+    /// network's `/exchange`, and reads still pass this client's rate-limit gate, which counts the
+    /// venue's weights; the provider's own limits may differ.
+    ///
+    /// ```no_run
+    /// use df_hyperliquid_core::client::native::{Native, clock};
+    /// use df_hyperliquid_core::{Client, Network, dwellir};
+    ///
+    /// let key = std::env::var("DWELLIR_API_KEY").unwrap_or_default();
+    /// let client = Client::reader(Native::new(), Network::Mainnet, clock).with_info_url(dwellir::info_url(&key));
+    /// ```
+    #[must_use]
+    pub fn with_info_url(mut self, url: impl Into<String>) -> Self {
+        self.api.set_info_url(url.into());
+        self
+    }
+
+    /// Where reads are sent: the URL given to [`Client::with_info_url`], else the network's
+    /// `/info`. It may hold an API key; do not print it.
+    #[must_use]
+    pub fn info_url(&self) -> String {
+        self.api.info_url()
+    }
+
     /// The network every request goes to.
     #[must_use]
     pub const fn network(&self) -> Network {

@@ -42,3 +42,19 @@ fn a_warm_is_one_light_read() {
     assert_eq!(sent, [("https://api.hyperliquid.xyz/info".to_owned(), r#"{"type":"exchangeStatus"}"#.to_owned())]);
     assert_eq!(client.spent().minute, 2);
 }
+
+/// With another info URL, such as a node provider's, reads go there and actions still go to the
+/// network's `/exchange`.
+#[test]
+fn reads_go_to_the_info_url_given_and_actions_to_the_network() {
+    let provider = "https://provider.example/k3y/info";
+    let client = Client::reader(Wire::always("[]"), Network::Mainnet, clock).with_info_url(provider);
+    assert_eq!(client.info_url(), provider);
+    block_on(client.post(INFO, r#"{"type":"l2Book"}"#.to_owned())).unwrap();
+    block_on(client.post(EXCHANGE, r#"{"action":{"type":"noop"},"nonce":1}"#.to_owned())).unwrap();
+    let sent = client.http().bodies();
+    let urls: Vec<&str> = sent.iter().map(|(url, _)| url.as_str()).collect();
+    assert_eq!(urls, [provider, "https://api.hyperliquid.xyz/exchange"]);
+    let plain = Client::reader(Wire::always("[]"), Network::Testnet, clock);
+    assert_eq!(plain.info_url(), "https://api.hyperliquid-testnet.xyz/info");
+}
