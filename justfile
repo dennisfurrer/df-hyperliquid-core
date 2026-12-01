@@ -3,16 +3,18 @@ check: fmt clippy wasm test web features doc
 fmt:
     cargo fmt --all --check
 
-# Every configuration whose code differs: default with the browser transport and the live suite's
-# hook, and the libsecp256k1 backend.
+# Every configuration whose code differs: default with the browser transport, gRPC and the live
+# suite's hook, and the libsecp256k1 backend.
 clippy:
-    cargo clippy --workspace --all-targets --features web,__test-internals -- -D warnings
+    cargo clippy --workspace --all-targets --features web,grpc,__test-internals -- -D warnings
     cargo clippy --workspace --all-targets --features secp256k1 -- -D warnings
 
 wasm:
     cargo clippy -p df-hyperliquid-core --no-default-features --features sign,web --target wasm32-unknown-unknown -- -D warnings
     # `secp256k1` changes nothing on wasm, which keeps k256.
     cargo clippy -p df-hyperliquid-core --no-default-features --features sign,web,secp256k1 --target wasm32-unknown-unknown -- -D warnings
+    # gRPC over a Cloudflare Worker's socket.
+    cargo clippy -p df-hyperliquid-core --no-default-features --features sign,workers --target wasm32-unknown-unknown -- -D warnings
 
 # Unit, conformance and mocked suites, and the direct frame reader against the recorded mainnet
 # corpus in bench/data; the live suite is skipped here.
@@ -23,6 +25,8 @@ test:
     cargo test -p df-hyperliquid-core --features offline --lib -- offline what_is_signed
     cargo test -p df-hyperliquid-core --lib -- --ignored mainnet_corpus
     cargo test -p df-hyperliquid-core --features secp256k1 --lib
+    # gRPC: protobuf, HTTP/2, HPACK, the calls, and the recorded Dwellir messages in fixtures/dwellir.
+    cargo test -p df-hyperliquid-core --features grpc --lib -- grpc dwellir
     # A release build does not recover a local key's signatures: the fake venue still checks each one.
     cargo test -p df-hyperliquid-core --release --test mocked
 
@@ -44,12 +48,20 @@ cover:
 web:
     cargo test -p df-hyperliquid-core --no-default-features --features sign,web --target wasm32-unknown-unknown --lib
 
-# Without `sign`, nothing pulls in the curve.
+# Without `sign`, nothing pulls in the curve. `grpc` alone builds with no I/O on both targets, and
+# a browser build without `workers` never imports `cloudflare:sockets`.
 features:
     #!/usr/bin/env bash
     set -euo pipefail
     cargo clippy -p df-hyperliquid-core --no-default-features -- -D warnings
     cargo clippy -p df-hyperliquid-core --no-default-features --target wasm32-unknown-unknown -- -D warnings
+    cargo clippy -p df-hyperliquid-core --no-default-features --features grpc -- -D warnings
+    cargo clippy -p df-hyperliquid-core --no-default-features --features grpc --target wasm32-unknown-unknown -- -D warnings
+    cargo build -q -p df-hyperliquid-core --example web_book --no-default-features --features sign,web,grpc --target wasm32-unknown-unknown
+    if LC_ALL=C grep -a -q 'cloudflare:sockets' target/wasm32-unknown-unknown/debug/examples/web_book.wasm; then
+        echo "a browser build imports cloudflare:sockets without the workers feature" >&2
+        exit 1
+    fi
     if cargo tree -p df-hyperliquid-core --no-default-features -e no-dev --target all | grep -q ' k256 v'; then
         echo "df-hyperliquid-core pulls in k256 without sign" >&2
         exit 1
