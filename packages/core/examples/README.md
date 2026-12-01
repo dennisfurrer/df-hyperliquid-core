@@ -11,6 +11,7 @@ examples that place orders print the signed request and stop unless `HL_SEND=1` 
 | `signed_order` | Place and cancel: a signed post-only BTC buy 30% under the mid and the cancel for it; `HL_SEND=1` places and cancels it on mainnet | `HL_PRIVATE_KEY=0x... cargo run -p df-hyperliquid-core --release --example signed_order` |
 | `outcome_trade` | A HIP-4 outcome market: a signed post-only buy of Yes at half the bid and its cancel; `HL_SEND=1` sends both | `HL_PRIVATE_KEY=0x... cargo run -p df-hyperliquid-core --release --example outcome_trade` |
 | `web_book` | The `web` transport compiled to wasm: `btcMid()` through the global `fetch` | `cargo build -p df-hyperliquid-core --example web_book --no-default-features --features sign,web --target wasm32-unknown-unknown` |
+| `dwellir_book` | Dwellir's gRPC `StreamL2Book`: BTC's book for a number of seconds (default 10), then books a second, levels a side and blocks skipped. Reads `DWELLIR_API_KEY` and never prints it | `DWELLIR_API_KEY=... cargo run -p df-hyperliquid-core --release --features grpc --example dwellir_book -- 10` |
 | `market_maker` | A quoting loop: two post-only quotes from the live touch, requoted by `batchModify` over the websocket, with its own timing figures | `cargo run -p df-hyperliquid-core --release --example market_maker` |
 
 `quickstart` takes `HL_COIN` (default `BTC`) and `HL_ADDRESS` (any account). Each file starts with

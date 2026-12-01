@@ -12,8 +12,11 @@
 //!
 //! A [`Native`] future must be polled inside a tokio runtime. Nothing here
 //! retries. [`keep_warm`] holds a client's connection open between orders, so
-//! the first one after a quiet spell skips DNS and the TLS handshake.
+//! the first one after a quiet spell skips DNS and the TLS handshake. With the `grpc` feature,
+//! [`grpc::Stream`] runs a gRPC call, such as one of Dwellir's market streams, over TLS.
 
+#[cfg(feature = "grpc")]
+pub mod grpc;
 pub mod socket;
 
 use crate::client::{Client, Http, Method, Request, Response, TransportError};
