@@ -14,7 +14,7 @@
 [![license](https://img.shields.io/crates/l/df-hyperliquid-core.svg)](#license)
 [![check](https://github.com/dennisfurrer/df-hyperliquid-core/actions/workflows/check.yml/badge.svg)](https://github.com/dennisfurrer/df-hyperliquid-core/actions/workflows/check.yml)
 
-Rust SDK for [Hyperliquid](https://hyperliquid.xyz): markets, trading, transfers, earn, validators and deploys (spot, HIP-3 and HIP-4) in one crate, with full parity with the Hyperliquid API docs, exact decimals, the fastest websocket parsing of the SDKs benchmarked, the fastest signing of them with the optional `secp256k1` feature (on the same C library go-hyperliquid uses), a pure-Rust default level with the fastest other Rust SDK, and native or wasm transports.
+Rust SDK for [Hyperliquid](https://hyperliquid.xyz): markets, trading, transfers, earn, validators and deploys (spot, HIP-3 and HIP-4) in one crate, with full parity with the Hyperliquid API docs, exact decimals, the fastest websocket parsing of the SDKs benchmarked, the fastest signing of them with the optional `secp256k1` feature (on the same C library go-hyperliquid uses), a pure-Rust default level with the fastest other Rust SDK, native or wasm transports, and Dwellir's gRPC market streams on native targets and Cloudflare Workers.
 
 Project page: [dfurrer.com/products/df-hyperliquid-core](https://dfurrer.com/products/df-hyperliquid-core). For how Hyperliquid itself works (HyperCore, the HyperEVM, perps, outcome markets, signing, rate limits), see [HyperBooks](https://hyperbooks.xyz), the Hyperliquid documentation by the same author, and its [list of Hyperliquid SDKs and developer tools](https://hyperbooks.xyz/start/developer-tools/).
 
@@ -25,8 +25,9 @@ df-hyperliquid-core
 ├── client          the Client, networks, rate limits
 │   ├── http        /info and /exchange, the wire, the limit gate
 │   ├── evm         HyperEVM JSON-RPC, transactions, ABI, precompiles, CoreWriter
-│   ├── native      reqwest and tokio-tungstenite (feature native)
-│   └── web         fetch and WebSocket (feature web)
+│   ├── native      reqwest and tokio-tungstenite (feature native), gRPC over rustls (with grpc)
+│   ├── web         fetch and WebSocket (feature web)
+│   └── workers     gRPC over a Cloudflare Worker's socket (feature workers)
 ├── markets         what is listed and what it trades at
 │   ├── perps       meta, funding, margin tables
 │   ├── spot        meta, token details
@@ -47,6 +48,8 @@ df-hyperliquid-core
 ├── earn            staking, vaults, lending, validators
 ├── deploy          spot tokens, deploy auctions, HIP-3 dexes, HIP-4 outcome markets
 ├── live            websocket subscriptions, frames, connection state, a kept store
+├── grpc            gRPC streams: protobuf, HTTP/2, Dwellir's calls and messages (feature grpc)
+├── dwellir         Dwellir's endpoints: gRPC, the order book websocket, /info
 └── utils           decimals, rounding, asset ids, units, time, hex, nonces, signing
 ```
 
@@ -84,6 +87,8 @@ graph TB
 | `sign` | yes | Signing and recovery through k256, pure Rust. Without it, actions build and hash but nothing signs. |
 | `native` | yes | HTTP and websocket for native programs: reqwest and tokio-tungstenite. |
 | `web` | no | HTTP and websocket for the browser and Workers: fetch and WebSocket. |
+| `grpc` | no | gRPC server-streaming calls with typed messages, for Dwellir's market streams. The protocol has no I/O and no dependencies; with `native` it adds a TLS stream over tokio and rustls. |
+| `workers` | no | gRPC in Cloudflare Workers, over a socket from `connect()` in `cloudflare:sockets`. Implies `web` and `grpc`; wasm32 only, and only a Worker can load the module. |
 | `secp256k1` | no | On native targets, signing and recovery through libsecp256k1, the C library Bitcoin Core uses: about twice as fast to sign and five times as fast to recover, with the same bytes. Needs a C compiler for the target, which matters for musl and cross builds. No effect on wasm. |
 | `offline` | no | The transports refuse anything signed, for a dependent's test build. |
 
@@ -97,9 +102,50 @@ graph TB
 | `cargo run -p df-hyperliquid-core --release --example subscribe` | Opens the mainnet websocket, subscribes to BTC's book and trades, prints ten updates and exits |
 | `HL_PRIVATE_KEY=0x... cargo run -p df-hyperliquid-core --release --example outcome_trade` | Lists the HIP-4 outcome markets with their titles, picks one with a bid, signs a post-only buy of Yes at half the bid and the cancel for it; with `HL_SEND=1` it places the order and cancels it |
 | `cargo build -p df-hyperliquid-core --example web_book --no-default-features --features sign,web --target wasm32-unknown-unknown` | Builds a wasm module that exports `btcMid()`, which reads BTC's book through the global `fetch`; bind it with `wasm-bindgen --target nodejs` or `--target web` |
+| `DWELLIR_API_KEY=... cargo run -p df-hyperliquid-core --release --features grpc --example dwellir_book -- 10` | Streams BTC's book from Dwellir over gRPC for 10 seconds and prints books a second, levels a side and blocks skipped; the key is never printed |
 | `cargo run -p df-hyperliquid-core --release --example market_maker` | A quoting loop on BTC: two post-only quotes from the live touch, requoted as one `batchModify` over the websocket, with a position and loss limit, the dead man's switch, cancel on exit and a watchdog. By default it reads mainnet and signs every requote for testnet without sending, and prints the time each stage takes; `HL_SEND=1` trades on testnet |
 
 Each example, its environment variables and the market maker's design are in [examples/README.md](packages/core/examples/README.md).
+
+## Dwellir
+
+[Dwellir](https://www.dwellir.com) runs Hyperliquid mainnet nodes and serves their data three ways, each with an API key. The `dwellir` module has the endpoints; the key goes only where Dwellir reads it.
+
+| Endpoint | What it serves | In this crate |
+|---|---|---|
+| gRPC, `api-hyperliquid-mainnet-grpc.n.dwellir.com:443`, key in the `x-api-key` header | `MarketStreaming`: the venue's websocket channels as gRPC streams | `grpc::Call`, read with `grpc::market`; streamed by `client::native::grpc::Stream` or `client::workers::Stream` |
+| Order book websocket, `dwellir::book_ws_url(key)` | The venue's websocket protocol; a full 20-level `l2Book` on every block, about 14 a second for BTC; no answer to `ping` | `Feed::start_at(dwellir::book_ws_url(&key), session)` |
+| Info, `dwellir::info_url(key)` | The venue's `/info` protocol | `Client::with_info_url(dwellir::info_url(&key))`: reads go to Dwellir, actions still go to the venue's `/exchange` |
+
+Measured for BTC on 2026-12-01: `StreamL2Book` sent 14.1 books a second with 20 levels a side, about 100 ms earlier at the median than the same book on Dwellir's websocket; `StreamBbo` sent about 8 frames a second.
+
+gRPC calls in the crate, each read into the crate's own types:
+
+| Call | Request | Each message reads as |
+|---|---|---|
+| `StreamL2Book` | `Call::l2_book(key, &L2BookRequest::new(coin))`, with levels, `nSigFigs`, `mantissa` and `strict` | `L2BookUpdate`: a `markets::Book` and the block number |
+| `StreamBbo` | `Call::bbo(key, &coins)`, 1 to 20 coins | `BboUpdate`: a `live::Bbo` and the block number |
+| `StreamTrades` | `Call::trades(key, &coins, &users)` | `TradesUpdate`: one block's `markets::Trade`s with every address on each side |
+| `StreamUserFills` | `Call::user_fills(key, user, &coins)` | `FillsUpdate`: one block's `account::history::Fill`s with each fill's account, builder and a sequence number |
+| `StreamLiquidationFills` | `Call::liquidation_fills(key, &coins, &users)` | `FillsUpdate` |
+| `StreamL4Book` | `Call::l4_book(key, coin, mirror)` | `L4BookUpdate`: a snapshot of every resting order with its owner, then each block's changes as the node's JSON |
+
+```toml
+df-hyperliquid-core = { version = "0.2.8", features = ["grpc"] }
+```
+
+```rust
+use df_hyperliquid_core::client::native::grpc::Stream;
+use df_hyperliquid_core::grpc::{Call, L2BookRequest, L2BookUpdate};
+
+let key = std::env::var("DWELLIR_API_KEY")?;
+let mut stream = Stream::open(&Call::l2_book(&key, &L2BookRequest::new("BTC"))).await?;
+while let Some(update) = stream.next_as::<L2BookUpdate>().await? {
+    println!("block {}: {:?}", update.block_number, update.book.touch());
+}
+```
+
+The gRPC client is written for this crate: HTTP/2, HPACK and gRPC framing with no I/O and no clock (`grpc::Conn`), so the same code runs natively and in a Cloudflare Worker, where reading the system clock panics. Dwellir's server takes HTTP/2 without ALPN, which a Worker's socket cannot offer. A call does not reconnect: when it ends with `ABORTED`, `UNAVAILABLE` or a closed connection (`GrpcError::resubscribe` is true), or ends cleanly, make it again. `StreamL2Book` and `StreamBbo` open with the current state, so nothing is lost; trades and fills are live only, and a gap in `FillsUpdate::sequence` shows a loss. The server sends no heartbeats, so a quiet stream is not a dead one.
 
 ## Feature parity
 
@@ -141,6 +187,7 @@ How the signed actions are checked:
 | Deploy: HIP-4 outcome markets (`outcomeDeploy`, `activateOutcomeDeployer`) | Supported | `deploy::outcomes` |
 | Websocket subscriptions (every channel, including `l2`, `pac` and `sac`) | Supported | `live`, `client::native::Feed`, `client::web::Feed` |
 | Websocket post (info reads and signed actions) | Supported | `live::Post`, `Feed::post` |
+| Dwellir gRPC market streams (L2 book, BBO, trades, user fills, liquidation fills, L4 book) | Supported | `grpc`, `dwellir` |
 | HyperEVM JSON-RPC (every method the docs list) | Supported | `client::evm::rpc` |
 | HyperCore read precompiles (`0x0800` to `0x0814`) | Supported | `client::evm::precompiles` |
 | CoreWriter (actions 1 to 17) | Supported | `client::evm::corewriter` |
@@ -190,7 +237,7 @@ The direct frame reader is also checked against 5,500 recorded mainnet frames in
 
 | Command | What it runs |
 |---|---|
-| `just check` | format, lint, unit, conformance, mocked, the browser transport in Node, docs; with and without `secp256k1`, and for wasm |
+| `just check` | format, lint, unit, conformance, mocked, gRPC against recorded Dwellir messages, the browser transport in Node, docs; with and without `secp256k1`, and for wasm and Workers |
 | `just live` | the live suite against mainnet, each answer held against its recording |
 | `just cover` | line coverage of everything but the live suite |
 | `just fuzz <target> <secs>` | one fuzz target (`decode`, `dec` or `backends`), on nightly with cargo-fuzz |
