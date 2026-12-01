@@ -2,6 +2,26 @@
 
 All notable changes to df-hyperliquid-core. Versions follow [semantic versioning](https://semver.org) from 0.1.0.
 
+## 0.2.8
+
+Added:
+
+- Feature `grpc`: gRPC server-streaming calls, written for Dwellir's `MarketStreaming` service (the venue's websocket channels as gRPC streams). No I/O and no dependencies; builds on native targets and wasm32.
+  - `grpc::Call`: one call, its host, path, metadata and request, with constructors for `StreamL2Book` (`Call::l2_book` with `L2BookRequest`: coin, levels, `nSigFigs`, `mantissa`, `strict`), `StreamBbo`, `StreamTrades`, `StreamUserFills`, `StreamLiquidationFills` and `StreamL4Book`. `Debug` names the metadata headers without their values, which hold the key.
+  - `grpc::Conn`: HTTP/2, HPACK and gRPC framing for one call, with no I/O and no clock. The owner of a TLS socket writes `Conn::output`, feeds every byte read to `Conn::feed` and gets `Event::Message` and `Event::End`. Settings are acknowledged, pings answered and the receive windows topped up as data is read. It starts with the HTTP/2 preface and needs no ALPN. Ported from Atlas's relay, where it runs in a Cloudflare Worker because the common HTTP/2 crate reads the system clock.
+  - `grpc::GrpcError` and `grpc::Code`: a call's end as a typed error, with the gRPC status code and message from the trailers, an HTTP status, a reset, `GOAWAY`, a protocol fault, a connection fault or an unreadable message. `GrpcError::resubscribe` says whether making the call again may work: true for `ABORTED`, `UNAVAILABLE`, `DEADLINE_EXCEEDED` and a closed connection, false for a refused request or key.
+  - `grpc::market`: each message read into this crate's types. `L2BookUpdate` is a `markets::Book` and the block number; `BboUpdate` a `live::Bbo` and the block number; `TradesUpdate` one block's `markets::Trade`s with every address on each side; `FillsUpdate` one block's `account::history::Fill`s with each fill's account, builder and the message's sequence number; `L4BookUpdate` a snapshot of every resting order with its owner (`L4Order`), or one block's changes kept as the node's JSON with the block's number and time. Prices and sizes are exact `Dec` values. Unknown fields are skipped.
+  - `grpc::proto`: the protobuf wire format the calls use: a `Reader` over a message's fields (varints, length-delimited values, fixed-width values to skip) and a `Writer`.
+- `client::native::grpc::Stream` (features `native` and `grpc`): a call over TCP and TLS (tokio-rustls with ring and the webpki roots, the same versions reqwest and tokio-tungstenite already bring), with no ALPN. `Stream::next` gives each message's bytes and `Stream::next_as` reads it as a `grpc::market` type; both are cancel safe.
+- Feature `workers` (implies `web` and `grpc`): `client::workers::Stream`, the same call over a socket from `connect()` in the Workers module `cloudflare:sockets`, with `secureTransport: "on"` and no ALPN. A `Stop` handle ends it from elsewhere in the Worker, and dropping it closes the socket. It never reads the clock. A browser build without the feature does not import `cloudflare:sockets`; `just features` checks that.
+- `dwellir`: Dwellir's endpoints as constants and URL builders: `GRPC_HOST`, `GRPC_PORT`, `KEY_HEADER` (`x-api-key`), `MARKET_STREAMING`, `book_ws_url(key)` for the order book websocket (the venue's own protocol, so `Feed::start_at` runs a `Session` over it) and `info_url(key)`. Characters that could change a URL's path are dropped from the key.
+- `Client::with_info_url(url)`: every read goes to `url` instead of the network's `/info`, such as `dwellir::info_url(&key)`; actions still go to the venue's `/exchange`. `Client::info_url` gives where reads go.
+- Example `dwellir_book` (features `native` and `grpc`): streams BTC's book over gRPC for a number of seconds and prints books a second, levels a side and blocks skipped. It reads `DWELLIR_API_KEY` and never prints it.
+
+Measured for BTC on 2026-12-01: `StreamL2Book` sent 14.1 books a second with 20 levels a side, about 100 ms earlier at the median than the same book on Dwellir's websocket; `StreamBbo` sent about 8 frames a second. Dwellir's websocket sends a full 20-level `l2Book` on every block, about 14 a second for BTC, and answers no `ping`.
+
+Tests: the protobuf reader and writer, HPACK against RFC 7541's examples, `Conn` against frames written by hand (messages split across frames and reads, padding, continuation, window updates, every way a call ends), each call's request bytes, and messages recorded from Dwellir on mainnet in `fixtures/dwellir` (two BTC books, three tops of book, three trade messages, two fill messages, two liquidation messages and a ZETA L4 snapshot and diff) read into their types. An ignored test streams five seconds of BTC's book from Dwellir over the native stream when `DWELLIR_API_KEY` is set.
+
 ## 0.2.7
 
 No code changes to the crate.
