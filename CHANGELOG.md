@@ -2,6 +2,10 @@
 
 All notable changes to df-hyperliquid-core. Versions follow [semantic versioning](https://semver.org) from 0.1.0.
 
+## 1.0.0
+
+- First stable release. The API is the same as 0.2.8. From 1.0.0, minor and patch releases never break the public API; a breaking change waits for 2.0.0.
+
 ## 0.2.8
 
 Added:
