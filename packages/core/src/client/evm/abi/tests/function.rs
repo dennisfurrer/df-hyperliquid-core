@@ -27,7 +27,23 @@ fn selectors_and_topics_are_computed_from_any_spelling() {
     assert_eq!(transfer.outputs.len(), 1);
     let line = Function::parse("function transfer(address to, uint256 amount) external onlyOwner returns (bool);");
     assert_eq!(line, Ok(transfer), "a line of Solidity as it stands");
-    for bad in ["transfer(address,uint256", "transfer(address,uint256)garbage(((", "f() returns (bool) more"] {
+    for (line, signature, outputs) in [
+        ("function mint(address to) external onlyRole(MINTER_ROLE) returns (bool);", "mint(address)", 1),
+        ("function supportsInterface(bytes4 id) public override(A, B) returns(bool)", "supportsInterface(bytes4)", 1),
+        ("function at(uint256 i) external Lib.guard(f(1)) returns (uint256, (address, bool) pair)", "at(uint256)", 2),
+        ("function returnsNothing() external returnsLater", "returnsNothing()", 0),
+    ] {
+        let read = Function::parse(line).unwrap();
+        assert_eq!((read.signature().as_str(), read.outputs.len()), (signature, outputs), "{line}");
+    }
+    for bad in [
+        "transfer(address,uint256",
+        "transfer(address,uint256)garbage(((",
+        "f() returns (bool) more",
+        "f() returns",
+        "f() (bool)",
+        "f() only-role",
+    ] {
         assert!(selector(bad).is_err(), "{bad}");
     }
     assert!(event_topic("Paused(address account) x(").is_err());

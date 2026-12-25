@@ -24,19 +24,8 @@ impl Function {
     pub fn parse(text: &str) -> Result<Function, AbiError> {
         let bad = || AbiError::Signature(text.trim().to_owned());
         let (name, inside, rest) = signature_parts(text, "function").ok_or_else(bad)?;
-        let inputs = params(inside)?;
-        let (modifiers, outputs) = match rest.split_once("returns") {
-            Some((modifiers, after)) => {
-                let after = after.trim();
-                let inner = after.strip_prefix('(').and_then(|after| after.strip_suffix(')')).ok_or_else(bad)?;
-                (modifiers, params(inner)?)
-            }
-            None => (rest, Vec::new()),
-        };
-        match modifiers.split_whitespace().all(is_name) {
-            true => Ok(Function { name: name.to_owned(), inputs, outputs }),
-            false => Err(bad()),
-        }
+        let returned = returned(rest).ok_or_else(bad)?;
+        Ok(Function { name: name.to_owned(), inputs: params(inside)?, outputs: params(returned)? })
     }
 
     /// `name(t1,t2)`, what the selector hashes.
@@ -87,21 +76,46 @@ fn signature_parts<'a>(text: &'a str, keyword: &str) -> Option<(&'a str, &'a str
     if name.is_empty() || !is_name(name) {
         return None;
     }
-    let mut depth = 0i32;
-    for (at, letter) in text[open..].char_indices() {
+    let (inside, rest) = parenthesised(&text[open..])?;
+    Some((name, inside, rest))
+}
+
+/// What is inside the parentheses `text` starts with, and what follows them.
+fn parenthesised(text: &str) -> Option<(&str, &str)> {
+    let text = text.strip_prefix('(')?;
+    let mut depth = 1;
+    for (at, letter) in text.char_indices() {
         match letter {
             '(' => depth += 1,
-            ')' => {
-                depth -= 1;
-                if depth == 0 {
-                    let close = open + at;
-                    return Some((name, &text[open + 1..close], &text[close + 1..]));
-                }
-            }
+            ')' => depth -= 1,
             _ => {}
+        }
+        if depth == 0 {
+            return Some((&text[..at], &text[at + 1..]));
         }
     }
     None
+}
+
+/// The types a function returns, out of what follows its parameters: modifiers, each with or without
+/// arguments (`onlyRole(MINTER_ROLE)`), and `returns (..)` last. Empty where it returns nothing, and
+/// `None` where the text is anything else.
+fn returned(rest: &str) -> Option<&str> {
+    let mut rest = rest.trim_start();
+    while !rest.is_empty() {
+        let end = rest.find(|letter: char| letter == '(' || letter.is_whitespace()).unwrap_or(rest.len());
+        let (word, after) = rest.split_at(end);
+        let after = after.trim_start();
+        if word == "returns" {
+            let (types, more) = parenthesised(after)?;
+            return more.trim().is_empty().then_some(types);
+        }
+        if word.is_empty() || !word.split('.').all(is_name) {
+            return None;
+        }
+        rest = if after.starts_with('(') { parenthesised(after)?.1.trim_start() } else { after };
+    }
+    Some("")
 }
 
 /// The selector of a function signature in any spelling the docs use.
