@@ -4,7 +4,7 @@
 
 use df_hyperliquid_core::account::history::{
     Fill, frontend_open_orders, historical_orders, open_orders, order_status, user_fees, user_fills,
-    user_fills_by_time, user_twap_slice_fills,
+    user_fills_by_time, user_twap_slice_fills, user_twap_slice_fills_by_time,
 };
 use df_hyperliquid_core::account::{OrderKind, OrderLookup, OrderState};
 use df_hyperliquid_core::markets::Dex;
@@ -42,7 +42,8 @@ async fn fills_read_window_by_window_come_as_whole_orders_and_in_their_parts() {
         )
         .info_where("userFillsByTime", &[("startTime", &FILLED.to_string())], &fixture("trade/user_fills_by_time.json"))
         .info("userFills", "trade/user_fills.json")
-        .info("userTwapSliceFills", "trade/user_twap_slice_fills.json");
+        .info("userTwapSliceFills", "trade/user_twap_slice_fills.json")
+        .info("userTwapSliceFillsByTime", "trade/user_twap_slice_fills_by_time_mainnet.json");
     let client = Client::reader(venue, Network::Mainnet, clock);
     let trader = address(TRADER);
 
@@ -52,6 +53,8 @@ async fn fills_read_window_by_window_come_as_whole_orders_and_in_their_parts() {
     let parts = user_fills_by_time(&client, trader, sell.time, Some(sell.time), false).await.unwrap();
     let recent = user_fills(&client, trader, false).await.unwrap();
     let slices = user_twap_slice_fills(&client, trader).await.unwrap();
+    let first =
+        user_twap_slice_fills_by_time(&client, trader, 1_798_066_562_199, Some(1_798_066_600_000)).await.unwrap();
 
     assert_eq!(
         bodies(client.http()),
@@ -61,6 +64,9 @@ async fn fills_read_window_by_window_come_as_whole_orders_and_in_their_parts() {
             by_time(FILLED, &format!(r#","endTime":{FILLED}"#)),
             format!(r#"{{"type":"userFills","user":"{TRADER}"}}"#),
             format!(r#"{{"type":"userTwapSliceFills","user":"{TRADER}"}}"#),
+            format!(
+                r#"{{"type":"userTwapSliceFillsByTime","user":"{TRADER}","startTime":1798066562199,"endTime":1798066600000}}"#
+            ),
         ]
     );
     let closes: Vec<(&str, u64)> = morning.iter().chain(&since).map(|fill| (fill.coin.as_str(), fill.oid)).collect();
@@ -74,6 +80,7 @@ async fn fills_read_window_by_window_come_as_whole_orders_and_in_their_parts() {
     assert_eq!(recent.last().map(|fill| fill.fee_token.as_str()), Some("UZEC"), "a spot buy pays in the token");
     assert_eq!(slices.iter().map(|slice| slice.twap_id).collect::<Vec<_>>(), [2_297_627, 2_297_621, 2_297_633]);
     assert!(slices.iter().all(|slice| slice.fill.hash == format!("0x{}", "0".repeat(64))), "a slice has no hash");
+    assert_eq!(first.iter().map(|slice| slice.fill.time).collect::<Vec<_>>(), [1_798_066_565_044, 1_798_066_595_070]);
 }
 
 #[tokio::test]

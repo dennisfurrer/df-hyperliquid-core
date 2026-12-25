@@ -1,7 +1,8 @@
 //! Connecting to Hyperliquid: the [`Client`] that reads, signs and sends over one network's
 //! rate-limited `/info` and `/exchange` ([`http`]), the networks, HyperEVM ([`evm`]), the L1
-//! [`explorer`], the native and browser wires and websockets, gRPC streams on native targets and in
-//! Cloudflare Workers, and which peers a node sends its data to first ([`gossip`]).
+//! [`explorer`], the venue's clock ([`status`]), the native and browser wires and websockets, gRPC
+//! streams on native targets and in Cloudflare Workers, and which peers a node sends its data to first
+//! ([`gossip`]).
 
 pub mod evm;
 pub mod explorer;
@@ -10,6 +11,7 @@ pub mod http;
 #[cfg(feature = "native")]
 pub mod native;
 pub mod network;
+pub mod status;
 #[cfg(feature = "web")]
 pub mod web;
 #[cfg(feature = "workers")]
@@ -184,7 +186,7 @@ impl<H: Http, S> Client<H, S> {
     /// answer is dropped: a program warms before its first order so that order skips DNS and
     /// the TLS handshake, and [`native::keep_warm`] repeats it between orders.
     pub async fn warm(&self) {
-        let _ = self.api.post_to_network(INFO, info_request("exchangeStatus", &[])).await;
+        let _ = self.api.post_to_network(INFO, status::exchange_status_request()).await;
     }
 
     /// The next nonce: the clock, or one past the last if the clock has not

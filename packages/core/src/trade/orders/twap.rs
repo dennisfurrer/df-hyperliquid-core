@@ -8,6 +8,7 @@ use crate::trade::orders::Side;
 use crate::trade::ticket::{Amount, Market, Refusal, at_least, positive};
 use crate::utils::sign::{L1Action, Map, Value};
 use crate::utils::{Asset, Dec};
+use serde::{Deserialize, Deserializer};
 
 /// The least a TWAP may total, in the quote: the venue's order types page.
 pub const MINIMUM_TWAP_VALUE: Dec = Dec::from_int(100);
@@ -48,6 +49,19 @@ impl TwapStart {
     /// `{p, a}`: the price, and whether the mark must be above it.
     fn wire(self) -> Map {
         Map::new().put("p", self.price().to_wire()).put("a", matches!(self, TwapStart::Above(_)))
+    }
+}
+
+/// From the `{"px":"252.0","above":true}` the venue shows a waiting TWAP with.
+impl<'de> Deserialize<'de> for TwapStart {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        #[derive(Deserialize)]
+        struct Trigger {
+            px: Dec,
+            above: bool,
+        }
+        let Trigger { px, above } = Trigger::deserialize(deserializer)?;
+        Ok(if above { TwapStart::Above(px) } else { TwapStart::Below(px) })
     }
 }
 

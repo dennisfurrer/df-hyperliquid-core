@@ -4,7 +4,8 @@
 //! Arrays read as `[]`. An object's keys read as `*` when they are data rather than field names
 //! (coins, addresses, ids: anything not lowerCamelCase, or more than [`MAX_FIELDS`] of them).
 //! A path under an empty array, an empty object or a `null` in the recording is not counted as
-//! added: the recording had nothing there to compare with.
+//! added when the recording has nothing there to compare with. Where one entry of a list is `null` and
+//! another is not, the other is compared with.
 
 use std::collections::BTreeSet;
 
@@ -40,6 +41,8 @@ fn under(path: &str, open: &str) -> bool {
 fn shape(value: &Value) -> Shape {
     let mut shape = Shape::default();
     walk(value, "", &mut shape);
+    let paths = &shape.paths;
+    shape.open.retain(|open| !paths.iter().any(|path| path != open && under(path, open)));
     shape
 }
 
@@ -93,5 +96,13 @@ mod tests {
             "vault": {"name": "HLP"},
         });
         assert_eq!(added(&recorded, &live), ["universe[].growthMode"]);
+    }
+
+    /// `perpDexs` opens with a `null` for the main dex.
+    #[test]
+    fn one_empty_entry_does_not_hide_what_the_others_gained() {
+        let recorded = json!([null, {"name": "xyz", "caps": [], "clamps": [["a", "1"]]}]);
+        let live = json!([null, {"name": "xyz", "caps": [{"new": 1}], "clamps": [], "bounds": []}]);
+        assert_eq!(added(&recorded, &live), ["[].bounds"]);
     }
 }

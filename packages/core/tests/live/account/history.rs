@@ -5,7 +5,7 @@
 use df_hyperliquid_core::account::OrderLookup;
 use df_hyperliquid_core::account::history::{
     frontend_open_orders, historical_orders, ledger, open_orders, order_status, twap_history, user_fees, user_fills,
-    user_fills_by_time, user_twap_slice_fills,
+    user_fills_by_time, user_twap_slice_fills, user_twap_slice_fills_by_time,
 };
 use df_hyperliquid_core::markets::Dex;
 use df_hyperliquid_core::trade::OrderRef;
@@ -85,14 +85,24 @@ async fn orders_read_resting_by_either_id_and_in_history() {
     same_shape(&client, "trade/historical_orders.json");
 }
 
-/// Whatever it has run since the recording, newest first, in its shape.
+/// Whatever it has run since the recording, newest first, in its shape; one whose TWAPs wait for a price and
+/// are held to one; and the first two slices of another's, by time.
 #[tokio::test]
 #[ignore = "mainnet"]
-async fn a_twap_history_reads_newest_first() {
+async fn twaps_read_by_their_history_and_by_their_slices() {
     let client = reader();
     let rows = twap_history(&client, address(TWAPPER)).await.unwrap();
     assert!(rows.windows(2).all(|pair| pair[0].time >= pair[1].time));
     same_shape(&client, "trade/twap_history_mainnet.json");
+    let bounded = twap_history(&client, address("0xd2d853c72e954b1ee74121f24ab4c4db62682990")).await.unwrap();
+    assert!(
+        bounded.iter().any(|row| row.state.trigger.is_some()) && bounded.iter().any(|row| row.state.stop_px.is_some())
+    );
+    same_shape(&client, "trade/twap_history_bounded_mainnet.json");
+    let buyer = address("0xce75bb6f341975d377e7b68c7638a6f9d52f6885");
+    let slices = user_twap_slice_fills_by_time(&client, buyer, 1_798_066_562_199, Some(1_798_066_600_000)).await;
+    assert_eq!(slices.unwrap().len(), 2);
+    same_shape(&client, "trade/user_twap_slice_fills_by_time_mainnet.json");
 }
 
 #[tokio::test]

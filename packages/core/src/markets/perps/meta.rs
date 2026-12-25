@@ -92,6 +92,10 @@ pub struct PerpAsset {
     /// A HIP-3 deployer's share of fees, set per asset.
     #[serde(default)]
     pub deployer_fee_scale: Option<Dec>,
+    /// When a HIP-3 deployer last changed the perp's fee scale (`lastFeeScaleChangeTime`), UTC as written:
+    /// `2025-11-23T17:37:10.033211662`.
+    #[serde(default)]
+    pub last_fee_scale_change_time: Option<String>,
 }
 
 impl PerpAsset {

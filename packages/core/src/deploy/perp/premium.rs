@@ -26,4 +26,10 @@ impl PremiumFormula {
             PremiumFormula::ImpactSpread => "s",
         }
     }
+
+    /// From the letter; `None` for one this build does not know.
+    #[must_use]
+    pub fn from_wire(letter: &str) -> Option<PremiumFormula> {
+        [PremiumFormula::ImpactMid, PremiumFormula::ImpactSpread].into_iter().find(|formula| formula.wire() == letter)
+    }
 }

@@ -3,6 +3,7 @@
 
 use crate::account::TwapSliceFill;
 use crate::markets::Side;
+use crate::trade::TwapStart;
 use crate::utils::{Address, Dec};
 use serde::Deserialize;
 
@@ -41,8 +42,15 @@ pub struct TwapState {
     pub reduce_only: bool,
     /// Whether the venue randomizes the slices.
     pub randomize: bool,
-    /// When it started, milliseconds.
+    /// When it started, or for one still waiting when it was placed, milliseconds.
     pub timestamp: u64,
+    /// The mark price it waits for before its first slice; `None` once it runs, or for none.
+    #[serde(default)]
+    pub trigger: Option<TwapStart>,
+    /// `stopPx`: the price no slice fills worse than
+    /// ([`Twap::no_worse_than`](crate::trade::Twap::no_worse_than)); `None` for none.
+    #[serde(default)]
+    pub stop_px: Option<Dec>,
 }
 
 /// `userTwapSliceFills`: past slices first (`is_snapshot`), then each as it fills.
@@ -80,7 +88,9 @@ pub struct TwapEvent {
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 #[non_exhaustive]
 pub struct TwapStatus {
-    /// `activated`, `finished`, `terminated` or `error`.
+    /// `waitingForTrigger`, `activated`, `finished` once its time is up, whatever it has filled,
+    /// `terminated` when canceled, or `error`. `stopped` is on rows up to October 2026, when the venue
+    /// still ended a TWAP whose price passed its [`TwapState::stop_px`].
     pub status: String,
     /// Why, on an error.
     #[serde(default)]

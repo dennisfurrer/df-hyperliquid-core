@@ -76,6 +76,7 @@ fn a_hip3_perp_counts_from_its_dex_s_base_and_an_order_names_that_id() {
     let (asset, tsla, ctx) = both.find(1, "xyz:TSLA").unwrap();
     assert_eq!((asset.id(), tsla.sz_decimals, tsla.max_leverage, tsla.grid()), (110_001, 3, 20, Grid::perp(3)));
     assert_eq!((tsla.deployer_fee_scale, tsla.growth_mode.as_deref()), (Some(Dec::ONE), Some("enabled")));
+    assert!(tsla.last_fee_scale_change_time.as_deref().is_some_and(|at| at.starts_with("20") && at.contains('T')));
     assert_eq!((ctx.mark_px, ctx.reference(), both.ctx(1, asset)), (dec("381.29"), dec("381.285"), Some(ctx)));
     let meta = &both.meta;
     assert_eq!(meta.find(2, "xyz:TSLA").unwrap().0.id(), 120_001, "the dex's place decides the id");

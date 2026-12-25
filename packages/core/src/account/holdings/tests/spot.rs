@@ -76,6 +76,9 @@ fn portfolio_margin_reads_its_ratio_and_how_near_liquidation_it_stands() {
     assert_eq!(spot.risk(), Risk::Safe);
     assert_eq!(spot.balance(150).and_then(|hype| hype.supplied), Some(dec("3.32730523")));
     assert_eq!(spot.usdc().and_then(|usdc| usdc.borrowed), Some(dec("188.39764406")));
+    // 188.39764406 of 50M USDC, and 3.32730523 of 1M HYPE.
+    assert_eq!(spot.token_to_portfolio_borrow_ratio, [(USDC_INDEX, dec("0.000003768"))]);
+    assert_eq!(spot.token_to_portfolio_supply_ratio, [(150, dec("0.0000033273"))]);
     // A warning from 0.85, liquidatable past 0.95.
     for (ratio, risk) in [
         (None, Risk::Safe),

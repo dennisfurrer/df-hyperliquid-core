@@ -1,8 +1,9 @@
-//! The L1 itself through the [`Client`]: its explorer, the auctions for a place at the head of a node's
-//! gossip queue, and the peers a node starts from.
+//! The L1 itself through the [`Client`]: its clock, its explorer, the auctions for a place at the head of a
+//! node's gossip queue, and the peers a node starts from.
 
 use df_hyperliquid_core::client::explorer::{self, Transaction};
 use df_hyperliquid_core::client::gossip::{GossipPriorityBid, gossip_priority, gossip_root_ips};
+use df_hyperliquid_core::client::status::exchange_status;
 use df_hyperliquid_core::client::{ApiError, TransportError};
 use df_hyperliquid_core::utils::{Address, Json};
 use df_hyperliquid_core::{Client, Network};
@@ -48,6 +49,21 @@ async fn a_refused_action_is_explained_by_the_explorer_which_counts_like_any_rea
     }
     let held = explorer::block(&client, 1_000_000_000).await;
     assert!(matches!(held, Err(ApiError::Transport(TransportError::RateLimited { .. }))), "{held:?}");
+}
+
+/// A program whose clock runs six seconds behind gives its orders five seconds: every one would be refused
+/// as expired. The venue's clock shows it.
+#[tokio::test]
+async fn a_clock_that_would_expire_every_order_shows_against_the_venue_s() {
+    fn late() -> u64 {
+        1_798_150_382_614
+    }
+    let venue = Venue::mainnet().info("exchangeStatus", "client/exchange_status_mainnet.json");
+    let client = Client::reader(venue, Network::Mainnet, late);
+    let asked = late();
+    let status = exchange_status(&client).await.unwrap();
+    assert_eq!(status.ahead_ms(asked, late()), 6_000);
+    assert_eq!(compact(&client.http().reads()), [r#"{"type":"exchangeStatus"}"#]);
 }
 
 /// The free slot is bid for at what it goes for now, and the bid is an L1 action the agent may sign.

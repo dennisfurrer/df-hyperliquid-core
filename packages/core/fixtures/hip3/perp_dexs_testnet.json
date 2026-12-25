@@ -1,0 +1,1 @@
+[null,{"name":"stt","fullName":"star2","deployer":"0x9ed780f82198453541f6b3f3426c7304faf53e2f","oracleUpdater":null,"feeRecipient":null,"assetToStreamingOiCap":[],"subDeployers":[],"assetToFundingMultiplier":[],"assetToFundingInterestRate":[],"assetToFundingClamp":[],"assetToFundingPremiumFormula":[["stt:ETH","m"],["stt:SOL","s"]],"assetToExternalPerpPxBound":[]}]

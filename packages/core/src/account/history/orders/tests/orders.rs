@@ -6,12 +6,15 @@
 use crate::utils::Dec;
 
 use super::*;
-use crate::trade::orders::{Side, Tif, Tpsl};
+use crate::trade::orders::{Side, Tif, Tpsl, TwapStart};
 
 const OPEN: &str = include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/fixtures/trade/open_orders.json"));
 const FRONTEND: &str = include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/fixtures/trade/frontend_open_orders.json"));
 const HISTORY: &str = include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/fixtures/trade/historical_orders.json"));
 const TWAPS: &str = include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/fixtures/trade/twap_history_mainnet.json"));
+/// Five rows of one account's, 2026-12-24.
+const BOUNDED: &str =
+    include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/fixtures/trade/twap_history_bounded_mainnet.json"));
 
 fn dec(text: &str) -> Dec {
     Dec::parse(text).unwrap()
@@ -126,4 +129,30 @@ fn a_twap_history_keeps_a_row_for_each_change_of_state_newest_first() {
     assert_eq!((started.time, started.state.timestamp), (1_791_731_384, 1_791_731_384_499));
     assert_eq!(started.time, started.state.timestamp / 1000);
     assert_eq!(stopped.state.user, "0x8d1548a936241928cef288a1c377919a5d511f7a".parse::<Address>().unwrap());
+}
+
+/// A sell that waits for 252 and takes no less than 251 says so until it starts, and keeps its bound after.
+/// One held to 260 finished after its seven days with 3.75 of 200 sold: a slice the bound allows no fill for
+/// is not made up at a worse price. In October the venue still ended one that passed its bound.
+#[test]
+fn a_twap_with_a_trigger_and_a_worst_price_reads_with_both() {
+    let rows: Vec<TwapEvent> = serde_json::from_str(BOUNDED).unwrap();
+    let read: Vec<_> =
+        rows.iter().map(|row| (row.status.status.as_str(), row.state.trigger, row.state.stop_px)).collect();
+    assert_eq!(
+        read,
+        [
+            ("finished", None, Some(dec("260"))),
+            ("activated", None, Some(dec("251"))),
+            ("waitingForTrigger", Some(TwapStart::Above(dec("252"))), Some(dec("251"))),
+            ("error", None, Some(dec("65"))),
+            ("stopped", None, Some(dec("218"))),
+        ]
+    );
+    assert_eq!((rows[0].state.executed_sz, rows[0].state.sz), (dec("3.75"), dec("200")));
+    assert!(rows[1].state.timestamp > rows[2].state.timestamp, "its time starts once it runs");
+    assert_eq!(rows[3].status.description.as_deref(), Some("Insufficient margin to place order."));
+    let below = BOUNDED.replace(r#""above":true"#, r#""above":false"#);
+    let rows: Vec<TwapEvent> = serde_json::from_str(&below).unwrap();
+    assert_eq!(rows[2].state.trigger, Some(TwapStart::Below(dec("252"))));
 }

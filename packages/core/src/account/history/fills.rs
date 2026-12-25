@@ -271,17 +271,27 @@ pub fn user_fills_request(account: Address, aggregate: bool) -> String {
 /// 2000 a read, oldest first, from the 10000 most recent.
 #[must_use]
 pub fn user_fills_by_time_request(account: Address, start: u64, end: Option<u64>, aggregate: bool) -> String {
-    let number = |value: u64| Json::Number(value.to_string());
-    let window = [Some(("startTime", number(start))), end.map(|end| ("endTime", number(end)))];
-    let fields: Vec<_> =
-        [user(account)].into_iter().chain(window.into_iter().flatten()).chain(aggregated(aggregate)).collect();
+    let fields: Vec<_> = [user(account)].into_iter().chain(window(start, end)).chain(aggregated(aggregate)).collect();
     info_request("userFillsByTime", &fields)
+}
+
+fn window(start: u64, end: Option<u64>) -> impl Iterator<Item = (&'static str, Json)> {
+    let number = |value: u64| Json::Number(value.to_string());
+    [Some(("startTime", number(start))), end.map(|end| ("endTime", number(end)))].into_iter().flatten()
 }
 
 /// `{"type":"userTwapSliceFills","user":..}`: at most the 2000 most recent.
 #[must_use]
 pub fn user_twap_slice_fills_request(account: Address) -> String {
     user_request("userTwapSliceFills", account)
+}
+
+/// `{"type":"userTwapSliceFillsByTime","user":..,"startTime":..,"endTime"?}`, both times unix
+/// milliseconds and inclusive.
+#[must_use]
+pub fn user_twap_slice_fills_by_time_request(account: Address, start: u64, end: Option<u64>) -> String {
+    let fields: Vec<_> = [user(account)].into_iter().chain(window(start, end)).collect();
+    info_request("userTwapSliceFillsByTime", &fields)
 }
 
 /// `{"type":"userFees","user":..}`.
@@ -312,6 +322,16 @@ pub async fn user_twap_slice_fills(
     account: Address,
 ) -> Result<Vec<TwapSliceFill>, ApiError> {
     info(transport, user_twap_slice_fills_request(account)).await
+}
+
+/// Reads `userTwapSliceFillsByTime`, oldest first; see [`user_twap_slice_fills_by_time_request`].
+pub async fn user_twap_slice_fills_by_time(
+    transport: &impl Transport,
+    account: Address,
+    start: u64,
+    end: Option<u64>,
+) -> Result<Vec<TwapSliceFill>, ApiError> {
+    info(transport, user_twap_slice_fills_by_time_request(account, start, end)).await
 }
 
 /// Weighs 20.

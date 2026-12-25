@@ -1,8 +1,10 @@
-//! The L1's own explorer, and what a node's operator reads, from mainnet.
+//! The venue's clock, the L1's own explorer, and what a node's operator reads, from mainnet.
 
 use df_hyperliquid_core::client::ApiError;
 use df_hyperliquid_core::client::explorer::{block, transaction, user_transactions};
 use df_hyperliquid_core::client::gossip::{GOSSIP_SLOTS, LEAST_GOSSIP_BID, gossip_priority, gossip_root_ips};
+use df_hyperliquid_core::client::native::clock;
+use df_hyperliquid_core::client::status::exchange_status;
 
 use crate::tap::{reader, same_shape};
 
@@ -23,6 +25,18 @@ async fn the_explorer_answers_for_a_block_a_transaction_and_an_address() {
     assert!(latest.iter().all(|tx| tx.user == refused.user) && !latest.is_empty());
     let unknown = transaction(&client, &format!("0x{}", "0".repeat(64))).await;
     assert!(matches!(unknown, Err(ApiError::Refused(_))), "{unknown:?}");
+}
+
+/// This machine's clock is set by the network too, so the two agree to within a slow answer.
+#[tokio::test]
+#[ignore = "mainnet"]
+async fn the_venue_s_clock_agrees_with_this_one() {
+    let client = reader();
+    let asked = clock();
+    let status = exchange_status(&client).await.unwrap();
+    let (answered, ahead) = (clock(), |answered| status.ahead_ms(asked, answered));
+    assert!(ahead(answered).unsigned_abs() < 5_000 + (answered - asked), "{} ms", ahead(answered));
+    same_shape(&client, "client/exchange_status_mainnet.json");
 }
 
 #[tokio::test]

@@ -18,6 +18,8 @@ fn twap_states_slices_and_history_read_as_recorded() {
         reduce_only: false,
         randomize: true,
         timestamp: 1_791_478_452_792,
+        trigger: None,
+        stop_px: None,
     };
     let Frame::TwapStates(states) = read(&mainnet("twapStates")) else { panic!("twaps") };
     assert_eq!(

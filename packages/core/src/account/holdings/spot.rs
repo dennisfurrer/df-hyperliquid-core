@@ -39,6 +39,14 @@ pub struct SpotState {
     /// standard account.
     #[serde(default)]
     pub token_to_available_after_maintenance: Vec<(u32, Dec)>,
+    /// Portfolio margin: how much of the most one account may borrow of a token this one borrows, by the
+    /// token's index (`tokenToPortfolioBorrowRatio`). 1 is all of it: 50M for USDC.
+    #[serde(default)]
+    pub token_to_portfolio_borrow_ratio: Vec<(u32, Dec)>,
+    /// The same of what it supplies (`tokenToPortfolioSupplyRatio`): 1 is 1M HYPE. What is supplied past
+    /// that is no collateral.
+    #[serde(default)]
+    pub token_to_portfolio_supply_ratio: Vec<(u32, Dec)>,
 }
 
 impl SpotState {

@@ -1,9 +1,10 @@
 //! Live answers from 2026-09-26 and 27, stored as sent: `perpDexs`, `allPerpMetas` (all 11 dexes,
 //! 528 perps), `perpDexLimits` and `perpDexStatus` for `xyz`, and `metaAndAssetCtxs` for `para`, all
 //! mainnet; `perpCategories` from 2026-10-21, whole; and `perpConciseAnnotations` and two
-//! `perpAnnotation` reads from 2026-11-24, whole. Reads through a client are in
-//! `tests/mocked/markets`.
+//! `perpAnnotation` reads from 2026-11-24, whole. From testnet, one dex of `perpDexs`, 2026-12-24: no
+//! mainnet deployer had set a premium formula yet. Reads through a client are in `tests/mocked/markets`.
 
+use crate::deploy::perp::PremiumFormula;
 use crate::markets::dex::split_coin;
 use crate::markets::dexes::annotations::{ConciseAnnotation, PerpAnnotation};
 use crate::markets::dexes::dex::PerpDexs;
@@ -13,6 +14,7 @@ use crate::markets::perps::{Meta, MetaAndAssetCtxs};
 use crate::utils::{Address, Asset, AssetKind, Dec};
 
 const DEXES: &str = include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/fixtures/hip3/perp_dexs_mainnet.json"));
+const TESTNET: &str = include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/fixtures/hip3/perp_dexs_testnet.json"));
 const METAS: &str = include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/fixtures/hip3/all_perp_metas_mainnet.json"));
 const LIMITS: &str =
     include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/fixtures/hip3/perp_dex_limits_xyz_mainnet.json"));
@@ -199,4 +201,21 @@ fn a_perp_s_annotation_reads_with_its_description_and_a_main_dex_perp_has_none()
     assert_eq!(xyz100.keywords, ["nasdaq", "qqq"]);
     let btc: Option<PerpAnnotation> = serde_json::from_str(BTC).unwrap();
     assert_eq!(btc, None);
+}
+
+/// A formula this build does not know is not read as another, and does not keep the dexes from reading. The
+/// bound is in the shape of a dex's other settings: none was set on either network.
+#[test]
+fn a_dex_reads_back_the_premium_formula_and_the_price_bound_its_deployer_set() {
+    let set = TESTNET
+        .replace(r#"["stt:SOL","s"]"#, r#"["stt:SOL","s"],["stt:BTC","x"]"#)
+        .replace(r#""assetToExternalPerpPxBound":[]"#, r#""assetToExternalPerpPxBound":[["stt:ETH","0.05"]]"#);
+    let dexes: PerpDexs = serde_json::from_str(&set).unwrap();
+    let stt = dexes.get("stt").unwrap();
+    let formulas = ["stt:ETH", "stt:SOL", "stt:BTC", "stt:HYPE"].map(|coin| stt.premium_formula(coin));
+    assert_eq!(formulas, [Some(PremiumFormula::ImpactMid), Some(PremiumFormula::ImpactSpread), None, None]);
+    assert_eq!(
+        (stt.external_perp_px_bound("stt:ETH"), stt.external_perp_px_bound("stt:SOL")),
+        (Some(dec("0.05")), None)
+    );
 }

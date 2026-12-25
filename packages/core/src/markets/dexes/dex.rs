@@ -2,6 +2,7 @@
 //! and who may deploy for it. A dex's meta is [`crate::markets::perps::meta()`].
 
 use crate::client::{ApiError, Transport, info, info_request};
+use crate::deploy::perp::PremiumFormula;
 use crate::utils::{Address, Dec};
 use serde::Deserialize;
 
@@ -80,6 +81,14 @@ pub struct PerpDex {
     /// The most a coin's hourly funding may be either way, 0 to 0.01 (`setFundingClamps`).
     #[serde(default)]
     pub asset_to_funding_clamp: Vec<(String, Dec)>,
+    /// The formula a coin's funding premium is worked out with, `m` or `s` as written, where the
+    /// deployer set one (`setFundingPremiumFormulas`): [`PerpDex::premium_formula`].
+    #[serde(default)]
+    pub asset_to_funding_premium_formula: Vec<(String, String)>,
+    /// How far from the external perp price an order may rest or trade, 0.05 for 5%, where the deployer
+    /// set less than the venue's own bound (`setExternalPerpPxBounds`).
+    #[serde(default)]
+    pub asset_to_external_perp_px_bound: Vec<(String, Dec)>,
 }
 
 impl PerpDex {
@@ -105,6 +114,20 @@ impl PerpDex {
     #[must_use]
     pub fn funding_clamp(&self, coin: &str) -> Option<Dec> {
         lookup(&self.asset_to_funding_clamp, coin)
+    }
+
+    /// The formula a coin's funding premium is worked out with where the deployer set one this build
+    /// knows; every other coin has [`PremiumFormula::ImpactMid`].
+    #[must_use]
+    pub fn premium_formula(&self, coin: &str) -> Option<PremiumFormula> {
+        let (_, letter) = self.asset_to_funding_premium_formula.iter().find(|(listed, _)| listed == coin)?;
+        PremiumFormula::from_wire(letter)
+    }
+
+    /// A coin's bound around the external perp price where the deployer set one.
+    #[must_use]
+    pub fn external_perp_px_bound(&self, coin: &str) -> Option<Dec> {
+        lookup(&self.asset_to_external_perp_px_bound, coin)
     }
 
     /// Who besides the deployer may send `action` (`registerAsset`, `setOracle`, ...) for this dex.

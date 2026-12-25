@@ -7,7 +7,7 @@ use df_hyperliquid_core::markets::outcomes::{self, Book as OutcomeBook};
 use df_hyperliquid_core::markets::{self, Dex, Interval, Precision, candle, mids, perps, spot, trades};
 use df_hyperliquid_core::utils::{Address, OutcomeSide};
 
-use crate::tap::{reader, same_shape};
+use crate::tap::{reader, same_shape, same_shape_as_any};
 
 const HOUR: u64 = 3_600_000;
 
@@ -71,7 +71,7 @@ async fn every_hip3_dex_lines_up_with_its_meta() {
     let client = reader();
     let list = dexes::perp_dexs(&client).await.unwrap();
     assert_eq!(list.index_of("xyz"), Some(1));
-    same_shape(&client, "hip3/perp_dexs_mainnet.json");
+    same_shape_as_any(&client, &["hip3/perp_dexs_mainnet.json", "hip3/perp_dexs_testnet.json"]);
     let metas = dexes::all_perp_metas(&client).await.unwrap();
     same_shape(&client, "hip3/all_perp_metas_mainnet.json");
     let joined = Dexes::new(list, metas).unwrap();
