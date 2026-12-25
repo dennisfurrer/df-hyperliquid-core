@@ -44,7 +44,9 @@ pub fn per_items(kind: &str) -> Option<usize> {
         | "userFillsByTime"
         | "fundingHistory"
         | "userFunding"
+        // The rate limit docs' name for `userNonFundingLedgerUpdates`.
         | "nonUserFundingUpdates"
+        | "userNonFundingLedgerUpdates"
         | "twapHistory"
         | "userTwapSliceFills"
         | "userTwapSliceFillsByTime"
@@ -106,8 +108,15 @@ pub(crate) struct Meter {
 }
 
 impl Meter {
-    /// Drops what is a whole window old at `now`.
+    /// Drops what is a whole window old at `now`. What is dated after `now` was recorded before the
+    /// clock stepped back, and counts as just sent.
     fn prune(&mut self, now: u64) {
+        for (at, _, _) in &mut self.sent {
+            *at = (*at).min(now);
+        }
+        for at in &mut self.refused {
+            *at = (*at).min(now);
+        }
         let gone = |at: u64| at.saturating_add(WINDOW_MS) <= now;
         while self.sent.front().is_some_and(|(at, _, _)| gone(*at)) {
             self.sent.pop_front();
@@ -120,6 +129,15 @@ impl Meter {
     pub(crate) fn record(&mut self, now: u64, kind: &str, weight: u32) {
         self.prune(now);
         self.sent.push_back((now, kind.to_owned(), weight));
+    }
+
+    /// More weight for a request already recorded: what its answer listed.
+    pub(crate) fn add(&mut self, now: u64, kind: &str, extra: u32) {
+        self.prune(now);
+        match self.sent.iter_mut().rev().find(|(_, name, _)| name == kind) {
+            Some((_, _, weight)) => *weight = weight.saturating_add(extra),
+            None => self.sent.push_back((now, kind.to_owned(), extra)),
+        }
     }
 
     pub(crate) fn refuse(&mut self, now: u64) {
@@ -176,6 +194,9 @@ pub(crate) struct Ticket(u64);
 /// limits by IP, so one refusal means the next request would be refused too.
 #[derive(Debug, Default)]
 pub(crate) struct Gate {
+    /// When it was last closed.
+    closed: u64,
+    /// Until when it is closed.
     until: u64,
     /// Consecutive strikes, a burst counting once.
     strikes: u32,
@@ -185,7 +206,8 @@ pub(crate) struct Gate {
 
 impl Gate {
     /// A ticket out, or how long the gate stays closed.
-    pub(crate) fn open(&self, now: u64) -> Result<Ticket, u64> {
+    pub(crate) fn open(&mut self, now: u64) -> Result<Ticket, u64> {
+        self.follow(now);
         match self.until > now {
             true => Err(self.until - now),
             false => Ok(Ticket(self.epoch)),
@@ -213,12 +235,24 @@ impl Gate {
             }
             false => retry_after_ms.unwrap_or(0),
         };
+        self.follow(now);
         self.until = self.until.max(now.saturating_add(wait));
+        self.closed = now;
         self.until.saturating_sub(now)
     }
 
+    /// Moves the gate back with a clock that stepped back past its closing, so it stays closed no longer
+    /// than it was to.
+    fn follow(&mut self, now: u64) {
+        if now < self.closed {
+            self.until = now.saturating_add(self.until.saturating_sub(self.closed));
+            self.closed = now;
+        }
+    }
+
     #[must_use]
-    pub(crate) const fn cooldown_ms(&self, now: u64) -> u64 {
+    pub(crate) fn cooldown_ms(&mut self, now: u64) -> u64 {
+        self.follow(now);
         self.until.saturating_sub(now)
     }
 }

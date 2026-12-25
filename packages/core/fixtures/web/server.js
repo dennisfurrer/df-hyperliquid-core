@@ -4,6 +4,7 @@
 // No extensions, no binary, no fragments sent.
 
 const http = process.getBuiltinModule('node:http');
+const net = process.getBuiltinModule('node:net');
 const crypto = process.getBuiltinModule('node:crypto');
 
 // RFC 6455 section 1.3: appended to the client's key before hashing.
@@ -74,6 +75,15 @@ export class Server {
   // Listening on a free port.
   static listen() {
     const server = http.createServer((_, response) => response.writeHead(426).end());
+    return new Promise((resolve, reject) => {
+      server.once('error', reject);
+      server.listen(0, '127.0.0.1', () => resolve(new Server(server)));
+    });
+  }
+
+  // Takes connections and never answers a handshake.
+  static mute() {
+    const server = net.createServer((socket) => socket.on('error', () => {}));
     return new Promise((resolve, reject) => {
       server.once('error', reject);
       server.listen(0, '127.0.0.1', () => resolve(new Server(server)));

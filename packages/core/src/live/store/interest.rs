@@ -26,7 +26,8 @@ pub enum Interest {
         /// The coin.
         coin: String,
     },
-    /// A market's candles at one interval.
+    /// A market's candles at one interval. The socket sends the one forming now: read the history, and
+    /// after a reconnect what was missed, with `candleSnapshot`.
     Candles {
         /// The coin.
         coin: String,

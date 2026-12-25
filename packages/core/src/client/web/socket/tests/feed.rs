@@ -24,6 +24,8 @@ extern "C" {
     type Server;
     #[wasm_bindgen(static_method_of = Server)]
     fn listen() -> Promise;
+    #[wasm_bindgen(static_method_of = Server)]
+    fn mute() -> Promise;
     #[wasm_bindgen(method)]
     fn url(this: &Server) -> String;
     #[wasm_bindgen(method)]
@@ -291,6 +293,23 @@ async fn a_socket_that_cannot_open_refuses_posts_and_is_dialled_again_later_each
     assert!((20..=25).contains(&delays[0]), "the first delay and a quarter: {delays:?}");
     assert!((40..=50).contains(&delays[1]), "doubled: {delays:?}");
     feed.close();
+}
+
+/// A host that takes the connection and never answers the handshake; and an event says when it arrived.
+#[wasm_bindgen_test]
+async fn a_dial_nobody_answers_is_given_up() {
+    let server: Server = JsFuture::from(Server::mute()).await.unwrap().unchecked_into();
+    let before = clock();
+    let mut feed = Feed::start_at(server.url(), Session::new(Network::Mainnet).with_timing(FAST));
+    let closed = within(WAIT, feed.next_arrived()).await.expect("an event in time").expect("a running feed");
+    match closed.event {
+        Event::Closed { reason, .. } => assert_eq!(reason, "no answer to the dial in 400 ms"),
+        other => panic!("expected the dial given up, got {other:?}"),
+    }
+    assert!(closed.at_ms >= before + 390, "{} ms", closed.at_ms - before);
+    assert_eq!(feed.queued(), 0);
+    feed.close();
+    server.close();
 }
 
 #[wasm_bindgen_test]

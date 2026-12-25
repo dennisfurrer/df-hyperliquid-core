@@ -1,6 +1,7 @@
 //! What the store holds of one account, read at its own address (a subaccount is an account of
 //! its own, with its own mode). A snapshot (`isSnapshot`, or a read of the latest) replaces a
-//! history; anything else is added to it, and a row already held is not added twice.
+//! history it shares no row with, since rows may be missing between the two; anything else is added to
+//! it, and a row already held is not added twice.
 
 use std::{
     cmp::Reverse,
@@ -11,6 +12,7 @@ use std::{
 use crate::account::history::{Fill, LedgerUpdate};
 use crate::account::{Abstraction, ClearinghouseState, DexState, FrontendOrder, Position, SpotState, Standing};
 use crate::live::Funding;
+use crate::live::store::Folded;
 use crate::live::store::stamp::{Stamped, put};
 
 /// Rows of each history kept, newest first; the whole of it is a read away.
@@ -114,32 +116,40 @@ impl Account {
     }
 
     /// One dex's clearinghouse, told at `now`.
-    pub(crate) fn set_dex(&mut self, now: u64, dex: &str, state: ClearinghouseState) -> bool {
-        let changed = match self.dexes.get_mut(dex) {
-            Some(held) => held.set(now, state),
-            None => {
-                self.dexes.insert(dex.to_owned(), Stamped::new(now, state));
-                true
-            }
-        };
-        self.state_told(changed)
+    pub(crate) fn set_dex(&mut self, now: u64, dex: &str, state: ClearinghouseState) -> Folded {
+        let told = self.tell_dex(now, dex, state);
+        self.dexes_told(told)
     }
 
     /// Every dex's clearinghouse, told at `now`: a dex not listed is gone.
-    pub(crate) fn set_dexes(&mut self, now: u64, states: Vec<(String, ClearinghouseState)>) -> bool {
+    pub(crate) fn set_dexes(&mut self, now: u64, states: Vec<(String, ClearinghouseState)>) -> Folded {
         let before = self.dexes.len();
         self.dexes.retain(|dex, _| states.iter().any(|(listed, _)| listed == dex));
-        let mut changed = self.dexes.len() != before;
+        let mut told = if self.dexes.len() == before { Folded::Dropped } else { Folded::Changed };
         for (dex, state) in states {
-            changed |= match self.dexes.get_mut(&dex) {
-                Some(held) => held.set(now, state),
-                None => {
-                    self.dexes.insert(dex, Stamped::new(now, state));
-                    true
-                }
-            };
+            told = told.or(self.tell_dex(now, &dex, state));
         }
-        self.state_told(changed)
+        self.dexes_told(told)
+    }
+
+    /// Holds `state`, unless what is held is later by the venue's own time: a read answered after the
+    /// socket said more.
+    fn tell_dex(&mut self, now: u64, dex: &str, state: ClearinghouseState) -> Folded {
+        match self.dexes.get_mut(dex) {
+            Some(held) if held.time.zip(state.time).is_some_and(|(held, told)| held > told) => Folded::Dropped,
+            Some(held) => Folded::of(held.set(now, state)),
+            None => {
+                self.dexes.insert(dex.to_owned(), Stamped::new(now, state));
+                Folded::Changed
+            }
+        }
+    }
+
+    fn dexes_told(&mut self, told: Folded) -> Folded {
+        if told != Folded::Dropped {
+            self.state_told(told == Folded::Changed);
+        }
+        told
     }
 
     pub(crate) fn set_spot(&mut self, now: u64, spot: SpotState) -> bool {
@@ -235,8 +245,10 @@ impl Account {
 }
 
 /// Rows told at `now`, newest first, into a history kept newest first and at most [`KEEP`]
-/// long. `whole` replaces what is held; otherwise a row whose `key` is held already is not added
-/// again, and among rows of one time the new go before the held. Says whether anything changed.
+/// long. `whole` replaces what is held, unless the two share a row: then nothing is missing between
+/// them, and it is added like any other, so a reconnect keeps what came before its snapshot. A row whose
+/// `key` is held already is not added again, and among rows of one time the new go before the held.
+/// Says whether anything changed.
 fn fold_rows<T: PartialEq, K: Hash + Eq>(
     slot: &mut Option<Stamped<Vec<T>>>,
     now: u64,
@@ -245,13 +257,14 @@ fn fold_rows<T: PartialEq, K: Hash + Eq>(
     key: impl Fn(&T) -> K,
     time: impl Fn(&T) -> u64,
 ) -> bool {
-    let mut seen: HashSet<K> = HashSet::new();
-    let held = match (whole, slot.as_mut()) {
-        (false, Some(held)) => {
-            seen.extend(held.iter().map(&key));
-            Some(held)
+    let mut seen: HashSet<K> = slot.iter().flat_map(|held| held.iter().map(&key)).collect();
+    let replaces = whole && !rows.iter().any(|row| seen.contains(&key(row)));
+    let held = match (replaces, slot.as_mut()) {
+        (false, Some(held)) => Some(held),
+        _ => {
+            seen.clear();
+            None
         }
-        _ => None,
     };
     let mut fresh: Vec<T> = rows.into_iter().filter(|row| seen.insert(key(row))).collect();
     let Some(held) = held else {

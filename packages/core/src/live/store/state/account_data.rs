@@ -28,8 +28,8 @@ impl Store {
     }
 
     /// Changes `user`'s clearinghouse, while its state is wanted.
-    pub(super) fn with_state(&mut self, user: Address, change: impl FnOnce(&mut Account) -> bool) -> Folded {
-        self.with(user, &Subscription::AllDexsClearinghouseState { user }, change)
+    pub(super) fn with_state(&mut self, user: Address, change: impl FnOnce(&mut Account) -> Folded) -> Folded {
+        self.with_folded(user, &Subscription::AllDexsClearinghouseState { user }, change)
     }
 
     /// Changes `user`'s account while `wanted` is: what no interest asked for is not kept.
@@ -39,10 +39,20 @@ impl Store {
         wanted: &Subscription,
         change: impl FnOnce(&mut Account) -> bool,
     ) -> Folded {
-        if !self.interests.wants(wanted) {
-            return Folded::Dropped;
+        self.with_folded(user, wanted, |account| Folded::of(change(account)))
+    }
+
+    /// [`Store::with`] for a change that can drop what it is given.
+    fn with_folded(
+        &mut self,
+        user: Address,
+        wanted: &Subscription,
+        change: impl FnOnce(&mut Account) -> Folded,
+    ) -> Folded {
+        match self.interests.wants(wanted) {
+            true => change(self.accounts.entry(user).or_default()),
+            false => Folded::Dropped,
         }
-        Folded::of(change(self.accounts.entry(user).or_default()))
     }
 }
 

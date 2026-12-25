@@ -5,10 +5,10 @@
 use std::time::Duration;
 
 use crate::client::Network;
-use crate::live::{Frame, Post, Refused, Session, Subscription, Timing};
+use crate::live::{Frame, Limits, Post, Refused, Session, Subscription, Timing};
 use futures_util::{SinkExt, StreamExt};
 use tokio::{
-    net::{TcpListener, TcpStream},
+    net::{TcpListener, TcpSocket, TcpStream},
     time::timeout,
 };
 use tokio_tungstenite::{WebSocketStream, accept_async, tungstenite::Message};
@@ -180,4 +180,109 @@ async fn a_closed_feed_refuses_everything_after() {
     feed.close();
     tokio::time::sleep(Duration::from_millis(50)).await;
     assert!(commands.is_closed(), "the driver stopped");
+}
+
+/// A listener whose sockets take a few kilobytes and then no more until read: a link that went dead.
+async fn listen_narrowly() -> (TcpListener, String) {
+    let socket = TcpSocket::new_v4().unwrap();
+    socket.set_recv_buffer_size(4_096).unwrap();
+    socket.bind("127.0.0.1:0".parse().unwrap()).unwrap();
+    let listener = socket.listen(16).unwrap();
+    let url = format!("ws://{}", listener.local_addr().unwrap());
+    (listener, url)
+}
+
+/// A read's body with `note` in it, padded to `bytes`.
+fn padded(note: &str, bytes: usize) -> Post {
+    Post::info(&format!(r#"{{"type":"{note}","pad":"{}"}}"#, "x".repeat(bytes))).unwrap()
+}
+
+/// Posts until one is not taken within `patience`: the network takes no more.
+async fn fill(feed: &Feed, patience: Duration) {
+    let started = Instant::now();
+    while timeout(patience, feed.post(padded("fill", 8_192))).await.is_ok() {
+        assert!(started.elapsed() < WAIT, "the socket never filled");
+    }
+}
+
+/// A program that keeps posting into a dead link still hears of it on time: the write that is stuck
+/// stops neither the reading nor the silence rule.
+#[tokio::test]
+async fn a_dead_link_is_given_up_on_time_while_posts_are_stuck_in_it() {
+    let (listener, url) = listen_narrowly().await;
+    let many = Limits { posts: 100_000, ..Limits::VENUE };
+    let slow = Timing { silent_ms: 1_000, ping_after_ms: 300, ..FAST };
+    let mut feed = Feed::start_at(url, Session::new(Network::Mainnet).with_timing(slow).with_limits(many));
+    let held = accept(&listener).await;
+    assert_eq!(event(&mut feed).await, Event::Opened);
+    let opened = Instant::now();
+    fill(&feed, Duration::from_millis(200)).await;
+    let closed = event(&mut feed).await;
+    assert!(
+        matches!(closed, Event::Closed { ref reason, .. } if reason == "nothing arrived for too long"),
+        "{closed:?}"
+    );
+    assert!(opened.elapsed() < Duration::from_secs(3), "{:?}", opened.elapsed());
+    drop(held);
+}
+
+/// An order whose caller stopped waiting is not sent once the network takes data again.
+#[tokio::test]
+async fn a_post_whose_caller_gave_up_is_never_sent() {
+    let (listener, url) = listen_narrowly().await;
+    let many = Limits { posts: 100_000, ..Limits::VENUE };
+    let mut feed = Feed::start_at(url, Session::new(Network::Mainnet).with_limits(many));
+    let mut server = accept(&listener).await;
+    assert_eq!(event(&mut feed).await, Event::Opened);
+    fill(&feed, Duration::from_millis(200)).await;
+    assert!(timeout(Duration::from_millis(50), feed.post(padded("givenUp", 1))).await.is_err());
+    let mut last = String::new();
+    let waited_for = async {
+        let id = feed.post(padded("waitedFor", 1)).await.unwrap();
+        crate::live::post(id, &padded("waitedFor", 1))
+    };
+    let read = async {
+        while !last.contains("waitedFor") {
+            last = text(&mut server).await;
+            assert!(!last.contains("givenUp"), "sent after its caller gave up");
+        }
+    };
+    let (sent, ()) = timeout(WAIT, async { tokio::join!(waited_for, read) }).await.unwrap();
+    assert_eq!(last, sent);
+}
+
+/// A host that takes the connection and never answers the handshake.
+#[tokio::test]
+async fn a_dial_nobody_answers_is_given_up() {
+    let (_listener, url) = listen().await;
+    let mut feed = Feed::start_at(url, Session::new(Network::Mainnet).with_timing(FAST));
+    let closed = event(&mut feed).await;
+    assert!(
+        matches!(closed, Event::Closed { ref reason, .. } if reason == "no answer to the dial in 400 ms"),
+        "{closed:?}"
+    );
+}
+
+/// Events wait in the order they came, each with the moment it did.
+#[tokio::test]
+async fn an_event_taken_late_says_when_it_arrived() {
+    let (listener, url) = listen().await;
+    let mut feed = Feed::start_at(url, Session::new(Network::Mainnet));
+    let mut server = accept(&listener).await;
+    server.send(Message::text(EMPTY_BOOK)).await.unwrap();
+    timeout(WAIT, async {
+        while feed.queued() < 2 {
+            tokio::task::yield_now().await;
+        }
+    })
+    .await
+    .unwrap();
+    let by_then = clock();
+    tokio::time::sleep(Duration::from_millis(30)).await;
+    let opened = feed.next_arrived().await.unwrap();
+    let book = feed.next_arrived().await.unwrap();
+    assert_eq!((opened.event, opened.text), (Event::Opened, None));
+    assert_eq!(book.text.as_deref(), Some(EMPTY_BOOK));
+    assert!(opened.at_ms <= book.at_ms && book.at_ms <= by_then, "{} then {}, by {by_then}", opened.at_ms, book.at_ms);
+    assert_eq!(feed.queued(), 0);
 }

@@ -132,7 +132,9 @@ pub enum TransportError {
     /// the action may have landed, so it is never sent again.
     #[error("no answer from the venue: {0}")]
     Unreachable(String),
-    /// The venue answered with a status other than 2xx or 429.
+    /// The venue, or a gateway before it, answered with a status other than 2xx or 429. A 5xx to an
+    /// action leaves open whether it landed: a gateway that gave up waiting (502, 504) knows no more
+    /// than the caller.
     #[error("the venue answered HTTP {status}: {body}")]
     Status {
         /// The HTTP status code.
@@ -151,6 +153,19 @@ pub enum TransportError {
     /// Not sent: this build has the `offline` feature, and the request carried a signature.
     #[error("an offline build sends nothing signed: {0}")]
     Offline(String),
+}
+
+impl TransportError {
+    /// Whether an action may have landed all the same: no answer came, or a 5xx did. Then it is never
+    /// to be sent again before the account was read. `false` when it was refused or never went out.
+    #[must_use]
+    pub const fn may_have_landed(&self) -> bool {
+        match self {
+            TransportError::Unreachable(_) => true,
+            TransportError::Status { status, .. } => *status >= 500,
+            TransportError::RateLimited { .. } | TransportError::Offline(_) => false,
+        }
+    }
 }
 
 /// Whether this build's transports refuse what is signed ([`TransportError::Offline`]).

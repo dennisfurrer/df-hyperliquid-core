@@ -29,10 +29,10 @@ fn first() -> Address {
     address(FIRST)
 }
 
-/// One dex's clearinghouse from the socket, and later the same account's read over a post: its
-/// position as the venue stated it each time. Every dex in one frame (eleven on mainnet, one
-/// position among them), and an isolated long from the 2026-09-26 recording, which carries the
-/// margin put up. An account not followed is not kept, and one let go is gone.
+/// One dex's clearinghouse from the socket, and every dex in one frame (eleven on mainnet, one position
+/// among them); then the same account's read over a post three minutes later by the venue's own time,
+/// after which a frame from before it changes nothing. An isolated long from the 2026-09-26 recording
+/// carries the margin put up. An account not followed is not kept, and one let go is gone.
 #[test]
 fn a_clearinghouse_gives_the_positions_dex_by_dex_while_the_account_is_followed() {
     let mut store = store();
@@ -48,22 +48,25 @@ fn a_clearinghouse_gives_the_positions_dex_by_dex_while_the_account_is_followed(
         (Some(dec("0.0722953617")), Leverage::Cross { value: 11 })
     );
     assert_eq!(btc.cum_funding.as_ref().map(|funding| funding.since_open), Some(dec("-973.335874")));
-    let read_later: ClearinghouseState = read(&answered("post.info.clearinghouseState"));
-    let told = Read::Clearinghouse { user: second(), dex: "", state: &read_later };
-    assert_eq!(store.read(2_000, told), Folded::Changed);
-    assert_eq!(store.positions(second())[0].szi, dec("-12.45034"));
-    let dex = store.account(second()).unwrap().dex("").unwrap();
-    assert_eq!((dex.withdrawable, dex.heard), (dec("0.0"), 2_000));
 
-    assert_eq!(store.apply(3_000, &frame("allDexsClearinghouseState")), Folded::Changed);
-    assert_eq!(store.apply(4_000, &frame("allDexsClearinghouseState")), Folded::Same);
+    assert_eq!(store.apply(2_000, &frame("allDexsClearinghouseState")), Folded::Changed);
+    assert_eq!(store.apply(3_000, &frame("allDexsClearinghouseState")), Folded::Same);
     let account = store.account(second()).unwrap();
     let dexes: Vec<&str> = account.dexes().map(|(dex, _)| dex).collect();
     assert_eq!(dexes, ["", "abcd", "cash", "flx", "hyna", "io", "km", "mkts", "para", "vntl", "xyz"]);
     assert_eq!(store.positions(second()).len(), 1);
     assert_eq!(account.standing().dexes.len(), 11, "the account reads the same dexes");
     assert_eq!(account.standing().dex("").unwrap().margin_summary.account_value, dec("99248.48428"));
-    assert_eq!(account.standing().heard, Some(4_000), "told again, its time moves");
+    assert_eq!(account.standing().heard, Some(3_000), "told again, its time moves");
+
+    let read_later: ClearinghouseState = read(&answered("post.info.clearinghouseState"));
+    let told = Read::Clearinghouse { user: second(), dex: "", state: &read_later };
+    assert_eq!(store.read(4_000, told), Folded::Changed);
+    assert_eq!(store.apply(5_000, &frame("clearinghouseState")), Folded::Dropped, "from before the read");
+    assert_eq!(store.apply(5_000, &frame("allDexsClearinghouseState")), Folded::Same, "the other ten dexes");
+    assert_eq!(store.positions(second())[0].szi, dec("-12.45034"));
+    let dex = store.account(second()).unwrap().dex("").unwrap();
+    assert_eq!((dex.withdrawable, dex.heard), (dec("0.0"), 4_000));
 
     let holder = address(HOLDER);
     let _holder = wanting(&mut store, [Interest::State { user: holder }]);
@@ -110,8 +113,8 @@ fn resting_orders_come_typed_from_the_socket_and_from_a_read() {
     assert_eq!(store.read(2_000, Read::Orders { user: first(), dex: "xyz", orders: &recorded }), Folded::Dropped);
 }
 
-/// The socket's spot balances say nothing of portfolio margin, and a `webData3` frame may say
-/// nothing of the mode: what a read said of either stays.
+/// A `spotState` frame can say nothing of portfolio margin, and a `webData3` frame nothing of the mode:
+/// what a read said of either stays, but for the ratio, which was only good when it was said.
 #[test]
 fn spot_balances_and_the_mode_keep_what_a_read_said_where_the_socket_is_silent() {
     let mut store = store();
@@ -125,7 +128,7 @@ fn spot_balances_and_the_mode_keep_what_a_read_said_where_the_socket_is_silent()
         (4, dec("19042.782306"), dec("9001.9958"))
     );
     assert_eq!(spot.portfolio_margin_enabled, Some(true));
-    assert_eq!(spot.portfolio_margin_ratio, Some(dec("0.1460346663")));
+    assert_eq!(spot.portfolio_margin_ratio, None);
     assert_eq!(spot.available_after_maintenance(0), Some(dec("16840.184972")), "the socket's own");
 
     assert_eq!(store.apply(1_000, &frame("webData3")), Folded::Changed);

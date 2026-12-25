@@ -141,12 +141,13 @@ async fn an_action_whose_answer_never_came_is_not_sent_again() {
     let client = Client::new(venue, Network::Mainnet, clock, key());
 
     let lost = client.send(&cancel(77)).await.unwrap_err();
+    assert!(lost.may_have_landed());
     assert!(matches!(lost, SendError::Api(ApiError::Transport(TransportError::Unreachable(_)))), "{lost:?}");
     let actions = client.http().actions();
     let [taken] = actions.as_slice() else { panic!("{actions:?}") };
     assert_eq!(taken.action.compact(), r#"{"type":"cancel","cancels":[{"a":0,"o":77}]}"#, "it may have landed");
     let spent = client.spent();
-    assert_eq!((spent.minute, spent.refused, spent.cooldown_ms), (0, 0, 0), "neither counted nor struck");
+    assert_eq!((spent.minute, spent.refused, spent.cooldown_ms), (1, 0, 0), "counted as it left, and no strike");
 }
 
 #[tokio::test]
@@ -166,6 +167,7 @@ async fn the_venue_s_answer_reaches_the_caller_taken_refused_in_part_or_refused_
     let whole = client.send(&cancel(3)).await.unwrap_err();
     assert_eq!(whole, SendError::Api(ApiError::Refused("User or API Wallet 0xf6b2 does not exist.".to_owned())));
     assert_eq!(whole.to_string(), "User or API Wallet 0xf6b2 does not exist.", "in the venue's own words");
+    assert!(!whole.may_have_landed());
     assert_eq!(client.http().actions().len(), 3, "each sent once");
 }
 

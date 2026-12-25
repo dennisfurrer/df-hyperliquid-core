@@ -65,6 +65,9 @@ pub enum Refused {
     /// was meant for, and one sent again may land twice.
     #[error("the socket is not open, and a post is never held to send later")]
     Closed,
+    /// This build has the `offline` feature, which sends nothing signed.
+    #[error("an offline build posts no action")]
+    Offline,
     /// The subscription is not one the venue would take.
     #[error(transparent)]
     Bad(#[from] BadSubscription),

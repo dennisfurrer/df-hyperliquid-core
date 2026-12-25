@@ -97,6 +97,16 @@ async fn any_answer_comes_back_whole_its_status_headers_and_bytes() {
     assert_eq!(response.body, bytes);
 }
 
+/// A signed body goes to the address it was sent to and to no other.
+#[tokio::test]
+async fn a_redirect_is_an_answer_and_is_not_followed() {
+    let (elsewhere, followed) = serve_once(answer("200 OK", &[], b"[]"));
+    let (url, _received) = serve_once(answer("307 Temporary Redirect", &[&format!("location: {elsewhere}")], b""));
+    let response = Native::new().send(Request::post_json(url, "{}".to_owned())).await.unwrap();
+    assert_eq!((response.status, response.header("location")), (307, Some(elsewhere.as_str())));
+    assert!(followed.try_recv().is_err(), "nothing went on");
+}
+
 #[tokio::test]
 async fn no_answer_is_unreachable() {
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
@@ -135,4 +145,9 @@ async fn keeping_warm_ends_with_the_last_holder() {
     let warming = keep_warm(&client, KEEP_WARM);
     drop(client);
     tokio::time::timeout(Duration::from_secs(5), warming).await.unwrap().unwrap();
+
+    let client = std::sync::Arc::new(crate::Client::reader(Native::new(), crate::Network::Mainnet, clock));
+    let warming = keep_warm(&client, Duration::ZERO);
+    drop(client);
+    warming.await.expect("no pause between warms reads as a second, and does not panic");
 }

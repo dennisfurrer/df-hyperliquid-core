@@ -19,9 +19,23 @@ pub enum Event {
     Closed {
         /// Why it closed or did not open, as the socket gave it.
         reason: String,
-        /// When to dial again, and the posts left unanswered.
+        /// When to dial again, the posts left unanswered, and any subscription the feed stopped sending
+        /// because the venue closes the socket on it (`retry.held`).
         retry: Retry,
     },
+}
+
+/// An event with when it arrived.
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
+pub struct Arrived {
+    /// The event.
+    pub event: Event,
+    /// When the feed got it, in Unix milliseconds by the system clock. A program that falls behind
+    /// takes events long after they arrived.
+    pub at_ms: u64,
+    /// For a frame, read or not, the text it arrived as.
+    pub text: Option<String>,
 }
 
 /// Why a feed would not send something, or stopped.

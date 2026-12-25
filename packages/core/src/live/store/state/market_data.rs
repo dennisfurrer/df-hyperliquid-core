@@ -2,7 +2,7 @@
 //! place contexts and price balances. A book, prints or candles are kept only while an interest
 //! wants them.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashSet};
 
 use crate::client::USDC_INDEX;
 use crate::live::Subscription;
@@ -27,9 +27,9 @@ impl Store {
     }
 
     /// A book replaces the one held unless it is older by its own time. A grouped book (one
-    /// with a spread) is not the full book the store asks for.
+    /// with a spread) and a fast one (5 levels a side) are not the full book the store asks for.
     pub(super) fn fold_book(&mut self, now: u64, sent: Book) -> Folded {
-        if sent.spread.is_some() || !self.interests.wants(&book(&sent.coin)) {
+        if sent.spread.is_some() || sent.fast || !self.interests.wants(&book(&sent.coin)) {
             return Folded::Dropped;
         }
         match self.markets.books.get_mut(&sent.coin) {
@@ -136,6 +136,16 @@ impl Store {
             folded = folded.or(Folded::of(changed));
         }
         folded
+    }
+
+    /// Every spot pair's and outcome side's context at once: one not listed is gone, such as a settled
+    /// outcome's, whose last mid would otherwise stay.
+    pub(super) fn fold_all_spot_ctxs(&mut self, now: u64, ctxs: &[SpotCtx]) -> Folded {
+        let listed: HashSet<&str> = ctxs.iter().map(|ctx| ctx.coin.as_str()).collect();
+        let before = self.markets.spots.len();
+        self.markets.spots.retain(|coin, _| listed.contains(coin.as_str()));
+        let gone = if self.markets.spots.len() == before { Folded::Dropped } else { Folded::Changed };
+        gone.or(self.fold_spot_ctxs(now, ctxs.iter().map(|ctx| (ctx.coin.clone(), ctx.clone()))))
     }
 
     /// One dex's contexts in its universe's order. With no universe read for the dex there is

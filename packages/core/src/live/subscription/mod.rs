@@ -325,8 +325,9 @@ impl Subscription {
     }
 
     /// Whether the venue would take it: a coin is named, and a book's grouping is one the info
-    /// docs allow. The venue drops the whole socket for some subscriptions it cannot serve (a
-    /// `bbo` of an unknown coin), so a coin should come from the venue's own lists.
+    /// docs allow. The venue closes the whole socket on a `bbo`, book, `trades` or `candle` of a coin it
+    /// does not know, a settled outcome's among them, so a coin should come from the venue's own lists.
+    /// A session stops sending one it closed sockets on ([`Session::held`](crate::live::Session::held)).
     pub fn check(&self) -> Result<(), BadSubscription> {
         if self.coin().is_some_and(str::is_empty) {
             return Err(BadSubscription::EmptyCoin);

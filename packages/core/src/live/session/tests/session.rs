@@ -72,3 +72,41 @@ fn posts_wait_for_their_answer_by_id_and_a_dropped_socket_reports_them_unanswere
     let _ = session.opened(30);
     assert_eq!(session.post(&read).map(|(id, _)| id), Ok(4), "an id is never reused");
 }
+
+/// An answer that does not read still ends the wait, when its id does; and one that has not come in a
+/// minute no longer keeps another post from going out, though it is still waited for.
+#[test]
+fn a_post_is_not_waited_for_past_an_unreadable_answer_nor_counted_past_a_minute() {
+    let read = Post::info(r#"{"type":"meta"}"#).unwrap();
+    let mut session = Session::new(Network::Mainnet).with_limits(Limits { posts: 2, ..Limits::VENUE });
+    let _ = session.opened(0);
+    let post = |session: &mut Session| session.post(&read).map(|(id, _)| id);
+    assert_eq!((post(&mut session), post(&mut session)), (Ok(1), Ok(2)));
+    for (said, waiting) in [
+        (r#"{"channel":"post","data":{"response":{"type":"info","payload":null}}}"#, vec![1, 2]),
+        (r#"{"channel":"post","data":{"id":1,"response":{"type":"newKind","payload":{}}}}"#, vec![2]),
+        (r#"{"channel":"post","data":{"id":2,"response":null}}"#, vec![]),
+    ] {
+        assert!(session.received(10, said).is_err(), "{said}");
+        assert_eq!(session.waiting(), waiting, "{said}");
+    }
+
+    assert_eq!((post(&mut session), post(&mut session)), (Ok(3), Ok(4)));
+    let _ = session.received(60_009, r#"{"channel":"pong"}"#);
+    assert_eq!(post(&mut session), Err(Refused::Posts { limit: 2 }));
+    let _ = session.received(60_010, r#"{"channel":"pong"}"#);
+    assert_eq!(post(&mut session), Ok(5));
+    assert_eq!(session.waiting(), [3, 4, 5]);
+    assert_eq!(session.closed(70_000, 0).unanswered, [3, 4, 5]);
+}
+
+/// `offline` keeps everything signed inside the process, the socket included.
+#[test]
+fn an_offline_build_posts_reads_and_no_action() {
+    let mut session = Session::new(Network::Mainnet);
+    let _ = session.opened(0);
+    let action = Post::action(r#"{"action":{"type":"noop"},"nonce":1,"signature":{"r":"0x1","s":"0x1","v":27}}"#);
+    let posted = session.post(&action.unwrap()).map(|(id, _)| id);
+    assert_eq!(posted, if crate::client::OFFLINE { Err(Refused::Offline) } else { Ok(1) });
+    assert!(session.post(&Post::info(r#"{"type":"meta"}"#).unwrap()).is_ok());
+}

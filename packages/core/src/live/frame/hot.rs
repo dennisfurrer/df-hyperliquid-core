@@ -30,7 +30,7 @@ pub(super) fn read(text: &str) -> Option<Frame> {
 }
 
 /// `{"coin":..,"time":..,"levels":[[..],[..]]}`, then `"spread"` when the book is bucketed and
-/// `"fast"` on a fast subscription, which [`Book`] does not keep.
+/// `"fast"` on a fast subscription.
 fn book(scan: &mut Scan<'_>) -> Option<Book> {
     scan.expect(r#"{"coin":"#)?;
     let coin = scan.string()?.to_owned();
@@ -45,11 +45,15 @@ fn book(scan: &mut Scan<'_>) -> Option<Book> {
         true => Some(scan.dec()?),
         false => None,
     };
-    if scan.eat(r#","fast":"#) && !scan.eat("true") {
-        scan.expect("false")?;
-    }
+    let fast = scan.eat(r#","fast":"#) && {
+        let fast = scan.eat("true");
+        if !fast {
+            scan.expect("false")?;
+        }
+        fast
+    };
     scan.expect("}")?;
-    Some(Book { coin, time, bids, asks, spread })
+    Some(Book { coin, time, bids, asks, spread, fast })
 }
 
 /// `[{"px":..,"sz":..,"n":..},..]`.

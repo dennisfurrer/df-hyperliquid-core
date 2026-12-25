@@ -78,6 +78,22 @@ impl Refusal {
         Subscription::parse(subscription).ok()
     }
 
+    /// The subscription the venue will not serve, when that is what it refuses: an `Invalid
+    /// subscription`, or a subscribe it could not read. One `Already subscribed` is served.
+    #[must_use]
+    pub fn unserved(&self) -> Option<Subscription> {
+        let stops = self.quoted()?.get("method").and_then(Json::as_str) == Some("unsubscribe");
+        if stops || self.message.starts_with("Already") {
+            return None;
+        }
+        self.subscription()
+    }
+
+    /// The subscription an `Already subscribed` names.
+    pub(crate) fn already_served(&self) -> Option<Subscription> {
+        self.message.starts_with("Already subscribed").then(|| self.subscription())?
+    }
+
     /// The JSON the message ends with, when it ends with some.
     fn quoted(&self) -> Option<Json> {
         let at = self.message.find('{')?;

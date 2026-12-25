@@ -1,18 +1,22 @@
 //! One connection's state with no socket and no clock: the socket's owner hands in what happened
 //! and when, and sends what comes back. Of the venue's per-IP limits, subscriptions, users and
-//! posts in flight are refused here; connections and message rates are the owner's to keep.
+//! posts in flight are refused here; connections and message rates are the owner's to keep. A
+//! subscription the venue refuses, or closes sockets on, is sent no more ([`Session::held`]).
 
+mod asked;
 pub mod limits;
 pub mod timing;
 
+pub use asked::HELD_AFTER;
 pub use limits::{
     Limits, MAX_CONNECTIONS, MAX_INFLIGHT_POSTS, MAX_MESSAGES_PER_MINUTE, MAX_NEW_CONNECTIONS_PER_MINUTE,
     MAX_SUBSCRIPTIONS, MAX_USERS, Refused,
 };
-pub use timing::{Retry, Tick, Timing};
+pub use timing::{MAX_DIAL_MS, Retry, Tick, Timing};
 
-use crate::client::Network;
-use crate::live::{BadFrame, Frame, Post, Subscription, decode, post, subscribe, unsubscribe};
+use crate::client::{Network, OFFLINE};
+use crate::live::session::asked::Asked;
+use crate::live::{BadFrame, Frame, Method, Post, Subscription, decode, post, subscribe, unsubscribe};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Link {
@@ -40,11 +44,20 @@ pub struct Session {
     limits: Limits,
     timing: Timing,
     wanted: Vec<Subscription>,
+    /// Asked for and no longer sent.
+    held: Vec<Subscription>,
+    asked: Asked,
     link: Link,
     /// Reconnects since a socket last worked.
     failures: u32,
     next_id: u64,
     waiting: Vec<u64>,
+    /// When each of `waiting` was posted.
+    posted: Vec<u64>,
+    /// The latest time handed in.
+    now: u64,
+    /// When each socket of the last minute opened, and how many subscriptions it was sent.
+    opens: Vec<(u64, usize)>,
 }
 
 impl Session {
@@ -56,10 +69,15 @@ impl Session {
             limits: Limits::VENUE,
             timing: Timing::DEFAULT,
             wanted: Vec::new(),
+            held: Vec::new(),
+            asked: Asked::default(),
             link: Link::Closed,
             failures: 0,
             next_id: 1,
             waiting: Vec::new(),
+            posted: Vec::new(),
+            now: 0,
+            opens: Vec::new(),
         }
     }
 
@@ -83,6 +101,12 @@ impl Session {
         self.network
     }
 
+    /// The clock's rules it keeps.
+    #[must_use]
+    pub const fn timing(&self) -> Timing {
+        self.timing
+    }
+
     /// Where to connect: the network's public websocket.
     #[must_use]
     pub const fn url(&self) -> &'static str {
@@ -95,10 +119,19 @@ impl Session {
         matches!(self.link, Link::Open { .. })
     }
 
-    /// What this session subscribes to on every socket, in the order it was asked for.
+    /// What this session subscribes to on every socket, in the order it was asked for. One that two
+    /// sockets closed on with nothing answered goes last.
     #[must_use]
     pub fn wanted(&self) -> &[Subscription] {
         &self.wanted
+    }
+
+    /// What was asked for and is no longer sent: the venue refused it in words, or closed
+    /// [`HELD_AFTER`] sockets on it while it answered others, as it does for a coin it does not know, a
+    /// settled outcome's among them. [`Session::subscribe`] asks for one again.
+    #[must_use]
+    pub fn held(&self) -> &[Subscription] {
+        &self.held
     }
 
     /// The distinct users the wanted subscriptions follow.
@@ -116,9 +149,10 @@ impl Session {
         &self.waiting
     }
 
-    /// Wants `subscription` from now on, on this socket and every later one. Gives the frame to
-    /// send when the socket is open and it is new; nothing when it was already wanted. Past the
-    /// limits, or when the venue would not take it, it is refused and not kept.
+    /// Wants `subscription` from now on, on this socket and every later one, one no longer sent
+    /// ([`Session::held`]) included. Gives the frame to send when the socket is open and it is new;
+    /// nothing when it was already wanted. Past the limits, or when the venue would not take it, it is
+    /// refused and not kept.
     pub fn subscribe(&mut self, subscription: Subscription) -> Result<Option<String>, Refused> {
         if self.wanted.contains(&subscription) {
             return Ok(None);
@@ -133,7 +167,11 @@ impl Session {
         {
             return Err(Refused::Users { limit: self.limits.users });
         }
+        self.held.retain(|held| *held != subscription);
         let frame = self.is_open().then(|| subscribe(&subscription));
+        if frame.is_some() {
+            self.asked.ask(subscription.clone(), self.now);
+        }
         self.wanted.push(subscription);
         Ok(frame)
     }
@@ -141,38 +179,51 @@ impl Session {
     /// Stops wanting `subscription`. Gives the frame to send when the socket is open and it was
     /// wanted.
     pub fn unsubscribe(&mut self, subscription: &Subscription) -> Option<String> {
+        self.held.retain(|held| held != subscription);
         let at = self.wanted.iter().position(|wanted| wanted == subscription)?;
         let gone = self.wanted.remove(at);
         self.is_open().then(|| unsubscribe(&gone))
     }
 
     /// Gives the next post's id and its frame. Only on an open socket, and only while fewer
-    /// than the limit are waiting for an answer.
+    /// than the limit are waiting for an answer. One that has waited a minute is still waited for
+    /// but no longer counts: its answer may never come. A build with the `offline` feature refuses
+    /// every action.
     pub fn post(&mut self, request: &Post) -> Result<(u64, String), Refused> {
+        if OFFLINE && matches!(request, Post::Action(_)) {
+            return Err(Refused::Offline);
+        }
         if !self.is_open() {
             return Err(Refused::Closed);
         }
-        if self.waiting.len() >= self.limits.posts {
+        let lately = self.posted.iter().filter(|at| self.now.saturating_sub(**at) < ANSWER_MS).count();
+        if lately >= self.limits.posts {
             return Err(Refused::Posts { limit: self.limits.posts });
         }
         let id = self.next_id;
         self.next_id = self.next_id.saturating_add(1);
         self.waiting.push(id);
+        self.posted.push(self.now);
         Ok((id, post(id, request)))
     }
 
     /// The socket opened at `now`. Gives the frames that subscribe to everything wanted, in
     /// order.
     pub fn opened(&mut self, now: u64) -> Vec<String> {
+        self.now = self.now.max(now);
         self.link = Link::Open { since: now, heard: now, kept: now, talked: false, pinged: now };
+        self.asked.opened(&self.wanted, now);
+        self.opens.push((now, self.wanted.len()));
         self.wanted.iter().map(subscribe).collect()
     }
 
     /// A text frame arrived at `now`. Anything that arrives shows the socket is alive, whether it
     /// reads or not; only a pong or a subscription's data puts off the next ping. A post's answer
-    /// or refusal stops it waiting.
+    /// or refusal stops it waiting, even one that does not read. A subscription the venue refuses is
+    /// sent no more ([`Session::held`]).
     pub fn received(&mut self, now: u64, text: &str) -> Result<Frame, BadFrame> {
         let frame = decode(text);
+        self.now = self.now.max(now);
         if let Link::Open { heard, kept, talked, .. } = &mut self.link {
             *heard = (*heard).max(now);
             *talked = true;
@@ -182,15 +233,42 @@ impl Session {
         }
         let answered = match &frame {
             Ok(Frame::Post(reply)) => Some(reply.id),
-            Ok(Frame::Error(refusal)) => refusal.post_id(),
-            _ => None,
+            Ok(Frame::Error(refusal)) => {
+                if let Some(subscription) = refusal.unserved() {
+                    self.asked.answered(&subscription);
+                    self.hold(|wanted| *wanted == subscription);
+                } else if let Some(subscription) = refusal.already_served() {
+                    self.asked.answered(&subscription);
+                }
+                refusal.post_id()
+            }
+            Ok(Frame::Ack(ack)) if ack.method == Method::Subscribe => {
+                if let Ok(subscription) = ack.subscription() {
+                    self.asked.answered(&subscription);
+                }
+                None
+            }
+            Ok(_) => None,
+            Err(bad) => bad.post_id,
         };
-        if let Some(id) = answered {
-            self.waiting.retain(|waiting| *waiting != id);
+        if let Some(at) = answered.and_then(|id| self.waiting.iter().position(|waiting| *waiting == id)) {
+            self.waiting.remove(at);
+            self.posted.remove(at);
         }
         frame
     }
+
+    /// Sends the wanted subscriptions `which` picks no more, and gives them.
+    fn hold(&mut self, which: impl Fn(&Subscription) -> bool) -> Vec<Subscription> {
+        let (held, wanted) = std::mem::take(&mut self.wanted).into_iter().partition(which);
+        self.wanted = wanted;
+        self.held.extend(Vec::clone(&held));
+        held
+    }
 }
+
+/// How long a post without an answer counts towards [`Limits::posts`].
+const ANSWER_MS: u64 = 60_000;
 
 #[cfg(test)]
 #[path = "tests/session.rs"]

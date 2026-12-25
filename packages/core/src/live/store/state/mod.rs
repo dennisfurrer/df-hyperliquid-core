@@ -86,7 +86,8 @@ pub enum Read<'a> {
         /// The resting orders.
         orders: &'a [FrontendOrder],
     },
-    /// `userFills`: the latest, newest first, which replace what is held.
+    /// `userFills`: the latest, newest first, which replace what is held when the two share no fill,
+    /// and are added to it when they do.
     Fills {
         /// The account it was read for.
         user: Address,
@@ -186,7 +187,7 @@ impl Store {
 }
 
 impl Folded {
-    const fn of(changed: bool) -> Folded {
+    pub(super) const fn of(changed: bool) -> Folded {
         match changed {
             true => Folded::Changed,
             false => Folded::Same,
@@ -194,7 +195,7 @@ impl Folded {
     }
 
     /// The more of the two: a change over a repeat over nothing kept.
-    const fn or(self, other: Folded) -> Folded {
+    pub(super) const fn or(self, other: Folded) -> Folded {
         match (self, other) {
             (Folded::Changed, _) | (_, Folded::Changed) => Folded::Changed,
             (Folded::Same, _) | (_, Folded::Same) => Folded::Same,

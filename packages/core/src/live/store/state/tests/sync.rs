@@ -52,6 +52,33 @@ fn sync_gives_the_session_s_own_frames_and_asks_again_for_what_it_refused() {
     assert_eq!(store.sync(&mut session).unwrap().refused, [(l2("ETH"), Refused::Subscriptions { limit: 1 })]);
 }
 
+/// A second session, after the first was given up, is asked for everything wanted. What a session holds
+/// back because the venue will not serve it is not asked for again. A program that hands changes to a
+/// feed itself says what the feed refused, and is given it again.
+#[test]
+fn a_new_session_is_asked_for_everything_and_no_session_for_what_the_venue_will_not_serve() {
+    let mut store = store();
+    let _held = [book("#10"), book("ETH")].map(|interest| store.register(interest).unwrap());
+    let mut first = Session::new(Network::Mainnet);
+    let _ = store.sync(&mut first).unwrap();
+    let mut second = Session::new(Network::Mainnet);
+    assert!(second.opened(0).is_empty());
+    assert_eq!(store.sync(&mut second).unwrap().frames, [subscribe(&l2("#10")), subscribe(&l2("ETH"))]);
+    assert!(store.sync(&mut second).unwrap().frames.is_empty());
+
+    let refusal = r##"{"channel":"error","data":"Invalid subscription {\"type\":\"l2Book\",\"coin\":\"#10\"}"}"##;
+    assert!(second.received(10, refusal).is_ok());
+    assert_eq!((second.wanted(), second.held()), (&[l2("ETH")][..], &[l2("#10")][..]));
+    assert!(store.sync(&mut second).unwrap().frames.is_empty());
+
+    let mut store = self::store();
+    let _btc = store.register(book("BTC")).unwrap();
+    assert_eq!(store.changes(), subscribing(&[l2("BTC")]));
+    assert_eq!(store.changes(), subscribing(&[]));
+    store.refused(&l2("BTC"));
+    assert_eq!(store.changes(), subscribing(&[l2("BTC")]));
+}
+
 #[test]
 fn a_store_never_feeds_a_session_on_the_other_network() {
     let mut store = store();

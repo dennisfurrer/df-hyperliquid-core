@@ -15,6 +15,7 @@ use super::*;
 #[wasm_bindgen(module = "/fixtures/web/echo.js")]
 extern "C" {
     fn echo() -> Promise;
+    fn redirecting(to: &str) -> Promise;
 }
 
 /// What the echo server was sent by `request` to its URL, as it read it.
@@ -55,6 +56,17 @@ async fn each_request_goes_out_with_its_method_headers_and_body() {
     assert_eq!((&get["method"], &get["url"]), (&Value::from("GET"), &Value::from("/stats?days=7")));
     assert_eq!(get["headers"]["authorization"], "Bearer t");
     assert_eq!((get["headers"].get("content-type"), &get["body"]), (None, &Value::from("")));
+}
+
+/// A signed body goes to the address it was sent to and to no other.
+#[wasm_bindgen_test]
+async fn a_redirect_is_an_answer_and_is_not_followed() {
+    let elsewhere = JsFuture::from(echo()).await.unwrap().as_string().unwrap();
+    let url = JsFuture::from(redirecting(&elsewhere)).await.unwrap().as_string().unwrap();
+    let response = Web.send(Request::post_json(format!("{url}/info"), "{}".to_owned())).await.unwrap();
+    assert_eq!((response.status, response.header("location")), (307, Some(elsewhere.as_str())));
+    // Its one request, so the server ends.
+    Web.send(Request::get(elsewhere)).await.unwrap();
 }
 
 #[wasm_bindgen_test]

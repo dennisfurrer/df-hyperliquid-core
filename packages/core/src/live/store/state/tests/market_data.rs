@@ -58,7 +58,7 @@ fn a_wanted_book_gives_the_touch_and_the_mid_between() {
 /// after it is older news. A grouped book (`nSigFigs`, sent with a spread) is not the full book
 /// the store asks for.
 #[test]
-fn an_unwanted_an_older_or_a_grouped_book_is_dropped() {
+fn an_unwanted_an_older_a_grouped_or_a_fast_book_is_dropped() {
     let mut store = store();
     let book: Book = read(L2_BOOK);
     assert_eq!(store.apply(1_000, &frame("l2Book")), Folded::Dropped);
@@ -72,14 +72,18 @@ fn an_unwanted_an_older_or_a_grouped_book_is_dropped() {
     assert_eq!(store.best("BTC").0, Some(level("80858.0", "23.7926", 61)));
     assert_eq!(store.apply(1_000, &frame("l2Book.sigFigs")), Folded::Dropped);
     assert!(store.book("ETH").is_none());
+    let _sol = wanting(&mut store, [Interest::Book { coin: coin("SOL") }]);
+    let fast = frame("l2Book.fast");
+    assert!(matches!(&fast, Frame::Book(book) if book.fast && book.bids.len() == 5));
+    assert_eq!(store.apply(1_000, &fast), Folded::Dropped, "five levels a side, beside the full book");
 }
 
 /// `allMids` covers every coin: the first dex's carries spot pairs and outcome sides too, and a
-/// HIP-3 dex's its own; mids are kept whether or not an interest asked. A held book is sent on
-/// every change, so its mid wins over the list; an empty book (an outcome side no one quotes)
-/// falls back to it.
+/// HIP-3 dex's its own; mids are kept whether or not an interest asked. Of a held book's mid and the
+/// list's, the one heard later counts, since a full book can be seconds apart; an empty book (an
+/// outcome side no one quotes) falls back to the list.
 #[test]
-fn the_venue_s_mids_cover_every_coin_and_a_held_book_s_mid_wins() {
+fn the_venue_s_mids_cover_every_coin_and_the_one_heard_last_counts() {
     let mut store = store();
     assert_eq!(store.apply(1_000, &frame("allMids")), Folded::Changed);
     assert_eq!(store.apply(1_000, &frame("allMids.xyz")), Folded::Changed);
@@ -104,7 +108,9 @@ fn the_venue_s_mids_cover_every_coin_and_a_held_book_s_mid_wins() {
     let mids: Mids = read(ALL_MIDS);
     assert_eq!(store.read(2_000, Read::Mids { dex: "", mids: &mids }), Folded::Changed);
     assert_eq!(store.mid("ETH"), Some(dec("2422.75")), "a read replaces the dex's mids");
-    assert_eq!(store.mid("BTC"), Some(dec("80459.5")), "and the held book's still wins");
+    assert_eq!(store.mid("BTC"), Some(dec("80847.5")), "heard after the book");
+    assert_eq!(store.apply(3_000, &frame("l2Book")), Folded::Same);
+    assert_eq!(store.mid("BTC"), Some(dec("80459.5")), "told the same book again after that");
     assert_eq!(store.mid("SOL"), None, "the read named no SOL");
 }
 

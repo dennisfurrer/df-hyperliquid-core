@@ -1,6 +1,8 @@
 //! The store's interests and the session they feed: what is wanted and followed, what changed
 //! since the socket was last told, and [`Store::sync`], which refuses a session on another network.
 
+use std::collections::HashSet;
+
 use crate::live::store::account::Keep;
 use crate::live::store::state::book;
 use crate::live::store::{Changes, Handle, Interest, OtherNetwork, Store, Synced};
@@ -35,14 +37,24 @@ impl Store {
     }
 
     /// What to tell the socket since it was last told: unsubscribe what nothing needs, then
-    /// subscribe what is newly needed.
+    /// subscribe what is newly needed. One the socket's feed then refuses is handed back with
+    /// [`Store::refused`].
     pub fn changes(&mut self) -> Changes {
         self.settle();
         self.interests.changes()
     }
 
-    /// [`Store::changes`] into `session`: the frames to send now. A session on another network
-    /// is refused before anything changes.
+    /// `subscription`, one of [`Store::changes`], was refused by the feed it was handed to, so the
+    /// next changes ask for it again.
+    pub fn refused(&mut self, subscription: &Subscription) {
+        self.interests.refused(subscription);
+    }
+
+    /// Makes `session` hold what the store wants: unsubscribes what nothing needs since the last sync,
+    /// and subscribes everything wanted that `session` does not hold, so a new session is asked for all
+    /// of it. What the session stopped sending because the venue will not serve it
+    /// ([`Session::held`]) is not asked for again. Gives the frames to send now. A session on another
+    /// network is refused before anything changes.
     pub fn sync(&mut self, session: &mut Session) -> Result<Synced, OtherNetwork> {
         if session.network() != self.network {
             return Err(OtherNetwork { store: self.network, session: session.network() });
@@ -52,7 +64,11 @@ impl Store {
         for subscription in &changes.unsubscribe {
             synced.frames.extend(session.unsubscribe(subscription));
         }
-        for subscription in changes.subscribe {
+        let missing: Vec<Subscription> = {
+            let there: HashSet<&Subscription> = session.wanted().iter().chain(session.held()).collect();
+            self.wanted().iter().filter(|wanted| !there.contains(wanted)).cloned().collect()
+        };
+        for subscription in missing {
             match session.subscribe(subscription.clone()) {
                 Ok(frame) => synced.frames.extend(frame),
                 Err(refused) => {

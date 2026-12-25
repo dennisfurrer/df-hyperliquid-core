@@ -89,6 +89,8 @@ pub struct Book {
     pub asks: Vec<Level>,
     /// Sent with a bucketed book (`nSigFigs`): the gap between the best levels.
     pub spread: Option<Dec>,
+    /// Whether it came on a `fast` subscription, with 5 levels a side and not 20.
+    pub fast: bool,
 }
 
 /// `levels` on the wire: bids, then asks.
@@ -99,12 +101,14 @@ struct Raw {
     levels: (Vec<Level>, Vec<Level>),
     #[serde(default)]
     spread: Option<Dec>,
+    #[serde(default)]
+    fast: bool,
 }
 
 impl From<Raw> for Book {
     fn from(raw: Raw) -> Self {
         let (bids, asks) = raw.levels;
-        Book { coin: raw.coin, time: raw.time, bids, asks, spread: raw.spread }
+        Book { coin: raw.coin, time: raw.time, bids, asks, spread: raw.spread, fast: raw.fast }
     }
 }
 

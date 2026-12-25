@@ -43,6 +43,19 @@ pub enum ApiError {
     Refused(String),
 }
 
+impl ApiError {
+    /// Whether an action posted to `/exchange` may have landed all the same: see
+    /// [`TransportError::may_have_landed`]. An answer that did not read leaves it open too.
+    #[must_use]
+    pub const fn may_have_landed(&self) -> bool {
+        match self {
+            ApiError::Transport(error) => error.may_have_landed(),
+            ApiError::Unreadable { .. } => true,
+            ApiError::Refused(_) => false,
+        }
+    }
+}
+
 /// `{"type":<kind>, ..fields}`, the body of every `/info` read: `type` first,
 /// then each field in the order given, so a request matches a recorded one
 /// byte for byte.

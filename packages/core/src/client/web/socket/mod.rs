@@ -4,7 +4,8 @@
 //! down is refused, and one cut off by a drop is reported, never resent.
 //!
 //! Everything runs on the one JS thread: the socket's events and the timer call into the
-//! feed as tasks of their own, and [`Feed::next`] waits for the events they leave.
+//! feed as tasks of their own, and [`Feed::next`] waits for the events they leave. The session's times
+//! come from `performance.now()`, so a step of the system clock changes nothing.
 
 mod js;
 
@@ -17,8 +18,9 @@ use std::{
 };
 
 use crate::client::web::clock;
-use crate::client::web::socket::js::{Calls, connect, function, random, said};
-use crate::live::{Event, FeedError, PING, Post, Session, Subscription, Tick};
+use crate::client::web::socket::js::{Calls, connect, function, monotonic, random, said};
+use crate::live::elapsed::Elapsed;
+use crate::live::{Arrived, Event, FeedError, MAX_DIAL_MS, PING, Post, Session, Subscription, Tick};
 use js_sys::Function;
 use wasm_bindgen::{JsCast, JsValue};
 use web_sys::{MessageEvent, WebSocket};
@@ -41,12 +43,14 @@ impl Feed {
     pub fn start_at(url: impl Into<String>, session: Session) -> Feed {
         let global: JsValue = js_sys::global().into();
         let timers = function(&global, "setTimeout").zip(function(&global, "clearTimeout"));
+        let since = Since::new(&global);
         let driver = Rc::new_cyclic(|driver| {
             RefCell::new(Driver {
                 url: url.into(),
                 session,
                 global,
                 timers,
+                since,
                 socket: None,
                 timer: None,
                 calls: Calls::new(driver),
@@ -99,20 +103,33 @@ impl Feed {
 
     /// The next event; `None` once the feed has stopped.
     pub async fn next(&mut self) -> Option<Event> {
-        self.next_with_text().await.map(|(event, _)| event)
+        self.next_arrived().await.map(|arrived| arrived.event)
     }
 
     /// The next event, and for a frame, read or not, the text it arrived as: for a program that
     /// still reads some channels its own way. `None` once the feed has stopped.
     pub async fn next_with_text(&mut self) -> Option<(Event, Option<String>)> {
+        self.next_arrived().await.map(|arrived| (arrived.event, arrived.text))
+    }
+
+    /// How many events have arrived and not been taken. They are kept in memory without a limit, so a
+    /// number that keeps growing means the program does not keep up.
+    #[must_use]
+    pub fn queued(&self) -> usize {
+        self.driver.try_borrow().map_or(0, |driver| driver.events.len())
+    }
+
+    /// The next event with when it arrived, which can be well before it is taken here: for a program
+    /// that must know how old what it acts on is. `None` once the feed has stopped.
+    pub async fn next_arrived(&mut self) -> Option<Arrived> {
         poll_fn(|cx| {
             let Ok(mut driver) = self.driver.try_borrow_mut() else {
                 // Never: the driver is only held inside a call, never across one.
                 cx.waker().wake_by_ref();
                 return Poll::Pending;
             };
-            if let Some(delivered) = driver.events.pop_front() {
-                return Poll::Ready(Some(delivered));
+            if let Some(arrived) = driver.events.pop_front() {
+                return Poll::Ready(Some(arrived));
             }
             if driver.stopped {
                 return Poll::Ready(None);
@@ -155,14 +172,14 @@ struct Driver {
     global: JsValue,
     /// The global `setTimeout` and `clearTimeout`.
     timers: Option<(Function, Function)>,
+    since: Since,
     /// The socket dialling or open; none while waiting to dial again.
     socket: Option<WebSocket>,
-    /// The pending timeout: the next tick while open, the next dial while
-    /// closed, none while dialling. A browser gives a number, Node an object.
+    /// The pending timeout: the next tick while open, the dial's end while
+    /// dialling, the next dial while closed. A browser gives a number, Node an object.
     timer: Option<JsValue>,
     calls: Calls,
-    /// Each event, and for a frame the text it arrived as.
-    events: VecDeque<(Event, Option<String>)>,
+    events: VecDeque<Arrived>,
     waker: Option<Waker>,
     stopped: bool,
 }
@@ -178,36 +195,50 @@ impl Driver {
                 socket.set_onclose(Some(self.calls.close.as_ref().unchecked_ref()));
                 socket.set_onerror(Some(self.calls.error.as_ref().unchecked_ref()));
                 self.socket = Some(socket);
+                self.arm(self.dial_for());
             }
             Err(reason) => self.lost(reason),
         }
     }
 
+    /// How long a dial may take.
+    fn dial_for(&self) -> u64 {
+        self.session.timing().silent_ms.min(MAX_DIAL_MS)
+    }
+
+    /// Leaves an event for [`Feed::next`].
+    fn leave(&mut self, event: Event, text: Option<String>) {
+        self.events.push_back(Arrived { event, at_ms: clock(), text });
+    }
+
     fn opened(&mut self) {
-        for frame in self.session.opened(clock()) {
+        let now = self.since.now();
+        for frame in self.session.opened(now) {
             if let Err(reason) = self.send(&frame) {
                 return self.lost(reason);
             }
         }
-        self.events.push_back((Event::Opened, None));
+        self.leave(Event::Opened, None);
         self.arm_tick();
     }
 
     fn received(&mut self, message: &MessageEvent) {
         // The venue sends text only; anything else is not its.
         let Some(text) = message.data().as_string() else { return };
-        let event = match self.session.received(clock(), &text) {
+        let now = self.since.now();
+        let event = match self.session.received(now, &text) {
             Ok(frame) => Event::Frame(Box::new(frame)),
             Err(bad) => Event::Unreadable(bad),
         };
-        self.events.push_back((event, Some(text)));
+        self.leave(event, Some(text));
     }
 
-    /// The timer fired: a tick while open, the next dial while closed.
+    /// The timer fired: a tick while open, the end of a dial nobody answered, the next dial while closed.
     fn woke(&mut self) {
         self.timer = None;
         if self.session.is_open() {
-            match self.session.tick(clock()) {
+            let now = self.since.now();
+            match self.session.tick(now) {
                 Tick::Wait => {}
                 Tick::Ping => {
                     if let Err(reason) = self.send(PING) {
@@ -219,6 +250,8 @@ impl Driver {
             self.arm_tick();
         } else if self.socket.is_none() {
             self.dial();
+        } else {
+            self.lost(format!("no answer to the dial in {} ms", self.dial_for()));
         }
     }
 
@@ -238,9 +271,10 @@ impl Driver {
     /// and dial again after it.
     fn lost(&mut self, reason: String) {
         self.hang_up();
-        let retry = self.session.closed(clock(), random());
+        let now = self.since.now();
+        let retry = self.session.closed(now, random());
         let after = retry.after_ms;
-        self.events.push_back((Event::Closed { reason, retry }, None));
+        self.leave(Event::Closed { reason, retry }, None);
         self.arm(after);
     }
 
@@ -266,7 +300,8 @@ impl Driver {
     /// The timer for the session's next tick, while open.
     fn arm_tick(&mut self) {
         if let Some(at) = self.session.due() {
-            self.arm(at.saturating_sub(clock()));
+            let now = self.since.now();
+            self.arm(at.saturating_sub(now));
         }
     }
 
@@ -291,6 +326,34 @@ impl Driver {
     /// The waker to call once the driver is let go, when `next` has something.
     fn wakeable(&mut self) -> Option<Waker> {
         if self.events.is_empty() && !self.stopped { None } else { self.waker.take() }
+    }
+}
+
+/// The session's clock, since the feed started.
+struct Since {
+    /// The global `performance` and its `now`; a runtime without one counts by `Date.now()`.
+    monotonic: Option<(JsValue, Function)>,
+    start: u64,
+    elapsed: Elapsed,
+}
+
+impl Since {
+    fn new(global: &JsValue) -> Since {
+        let monotonic = monotonic(global);
+        let start = Since::reading(monotonic.as_ref());
+        Since { monotonic, start, elapsed: Elapsed::new(clock()) }
+    }
+
+    fn now(&mut self) -> u64 {
+        let reading = Since::reading(self.monotonic.as_ref());
+        self.elapsed.at(reading.saturating_sub(self.start), clock())
+    }
+
+    fn reading(monotonic: Option<&(JsValue, Function)>) -> u64 {
+        // Whole milliseconds below 2^53, so the cast is exact.
+        monotonic
+            .and_then(|(performance, now)| now.call0(performance).ok()?.as_f64())
+            .map_or_else(clock, |ms| ms as u64)
     }
 }
 

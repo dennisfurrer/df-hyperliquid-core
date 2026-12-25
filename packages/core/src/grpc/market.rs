@@ -37,7 +37,8 @@ impl Message for L2BookUpdate {
 
     /// coin 1, time 2, block_number 3, bids 4, asks 5.
     fn decode(bytes: &[u8]) -> Result<Self, BadMessage> {
-        let mut book = Book { coin: String::new(), time: 0, bids: Vec::new(), asks: Vec::new(), spread: None };
+        let mut book =
+            Book { coin: String::new(), time: 0, bids: Vec::new(), asks: Vec::new(), spread: None, fast: false };
         let mut block_number = 0;
         each(Self::NAME, bytes, |field| {
             match field {

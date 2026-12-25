@@ -50,6 +50,19 @@ pub enum SendError {
     Api(#[from] ApiError),
 }
 
+impl SendError {
+    /// Whether the action may have landed all the same: no answer came, a gateway answered for the
+    /// venue, or the answer did not read. Then read the account before sending anything like it again.
+    /// `false` when the venue refused it or it never went out.
+    #[must_use]
+    pub const fn may_have_landed(&self) -> bool {
+        match self {
+            SendError::Sign(_) => false,
+            SendError::Api(error) => error.may_have_landed(),
+        }
+    }
+}
+
 /// Reads for any module (`markets::perps::meta(&client)`) and, with a
 /// [`Signer`], actions. `S` is `()` for a client that only reads.
 pub struct Client<H, S = ()> {
@@ -112,8 +125,9 @@ impl<H: Http, S> Client<H, S> {
 
     /// Sends every read to `url` instead of the network's `/info`: a node provider that serves the
     /// same protocol, such as Dwellir ([`crate::dwellir::info_url`]). Actions still go to the
-    /// network's `/exchange`, and reads still pass this client's rate-limit gate, which counts the
-    /// venue's weights; the provider's own limits may differ.
+    /// network's `/exchange`. Reads there pass a rate-limit gate of their own, which counts the
+    /// venue's weights ([`Client::info_spent`]); the provider's own limits may differ. So a provider
+    /// that refuses a read holds back no action.
     ///
     /// ```no_run
     /// use df_hyperliquid_core::client::native::{Native, clock};
@@ -153,17 +167,24 @@ impl<H: Http, S> Client<H, S> {
         &self.signer
     }
 
-    /// What went out over the last minute, and whether the gate is closed.
+    /// What went out to the venue over the last minute, and whether the gate is closed.
     pub fn spent(&self) -> Spent {
         self.api.spent()
     }
 
+    /// What went out over the last minute to the URL given to [`Client::with_info_url`], and whether
+    /// its gate is closed; `None` when reads go to the network.
+    pub fn info_spent(&self) -> Option<Spent> {
+        self.api.info_spent()
+    }
+
     /// Opens, or refreshes, the connection actions travel on, with one of the venue's lightest
-    /// reads (`exchangeStatus`, weight 2), counted like any other. Nothing is signed and the
+    /// reads (`exchangeStatus`, weight 2), counted like any other. It goes to the network itself,
+    /// wherever [`Client::with_info_url`] sends reads. Nothing is signed and the
     /// answer is dropped: a program warms before its first order so that order skips DNS and
     /// the TLS handshake, and [`native::keep_warm`] repeats it between orders.
     pub async fn warm(&self) {
-        let _ = self.api.post(INFO, info_request("exchangeStatus", &[])).await;
+        let _ = self.api.post_to_network(INFO, info_request("exchangeStatus", &[])).await;
     }
 
     /// The next nonce: the clock, or one past the last if the clock has not

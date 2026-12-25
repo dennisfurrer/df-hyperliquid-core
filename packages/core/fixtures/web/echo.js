@@ -3,6 +3,18 @@
 
 const http = process.getBuiltinModule('node:http');
 
+// Answers every request with a 307 to `to`, and resolves to its URL.
+export function redirecting(to) {
+  const server = http.createServer((_, response) => {
+    response.writeHead(307, { location: to, connection: 'close' }).end();
+    server.close();
+  });
+  return new Promise((resolve, reject) => {
+    server.once('error', reject);
+    server.listen(0, '127.0.0.1', () => resolve(`http://127.0.0.1:${server.address().port}`));
+  });
+}
+
 // Listening on a free port, for one request; resolves to its URL.
 export function echo() {
   const server = http.createServer((request, response) => {

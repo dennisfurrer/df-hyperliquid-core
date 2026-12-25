@@ -24,9 +24,7 @@ impl Store {
                 .map(|(dex, ctxs)| self.fold_dex_ctxs(now, dex, ctxs.iter().cloned()))
                 .fold(Folded::Dropped, Folded::or),
             Frame::AssetCtxs { dex, ctxs } => self.fold_dex_ctxs(now, dex, ctxs.iter().cloned()),
-            Frame::SpotAssetCtxs(ctxs) => {
-                self.fold_spot_ctxs(now, ctxs.iter().map(|ctx| (ctx.coin.clone(), ctx.clone())))
-            }
+            Frame::SpotAssetCtxs(ctxs) => self.fold_all_spot_ctxs(now, ctxs),
             Frame::ClearinghouseState(one) => {
                 let state = one.state.clone();
                 self.with_state(one.user, |account| account.set_dex(now, &one.dex, state))
@@ -101,7 +99,7 @@ impl Store {
                 .fold(Folded::Dropped, Folded::or),
             Read::Spot(read) => {
                 let listed = self.fold_spot_meta(&read.meta);
-                listed.or(self.fold_spot_ctxs(now, read.ctxs.iter().map(|ctx| (ctx.coin.clone(), ctx.clone()))))
+                listed.or(self.fold_all_spot_ctxs(now, &read.ctxs))
             }
             Read::SpotMeta(meta) => self.fold_spot_meta(meta),
             Read::Clearinghouse { user, dex, state } => {

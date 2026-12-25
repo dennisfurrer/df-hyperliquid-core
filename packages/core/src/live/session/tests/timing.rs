@@ -119,3 +119,22 @@ fn reconnect_delays_double_and_start_over_only_after_a_socket_that_held() {
     let _ = session.opened(at + 40_000);
     assert_eq!(session.closed(at + 95_000, 0).after_ms, 1_000);
 }
+
+/// 700 subscriptions on a socket that keeps closing: two sockets a minute fit in the 2000 messages the
+/// venue allows, and the third waits until the first is a minute old. A few subscriptions wait no longer
+/// than the delays above.
+#[test]
+fn many_subscriptions_are_not_sent_again_past_what_the_venue_takes_a_minute() {
+    for (count, waits) in [(700, [250, 58_350, 1_000, 57_600]), (30, [250, 500, 1_000, 2_000])] {
+        let mut session = Session::new(Network::Mainnet);
+        for coin in 0..count {
+            session.subscribe(Subscription::Trades { coin: format!("@{coin}") }).unwrap();
+        }
+        let mut at = 0;
+        for (socket, wait) in waits.into_iter().enumerate() {
+            assert_eq!(session.opened(at).len(), count);
+            assert_eq!(session.closed(at + 700, 0).after_ms, wait, "{count} subscriptions, socket {socket}");
+            at += 700 + wait;
+        }
+    }
+}

@@ -19,6 +19,8 @@ pub struct BadFrame {
     pub channel: Option<String>,
     /// Why it did not read.
     pub detail: String,
+    /// The post it answers, on the channel `post`, when its id read.
+    pub post_id: Option<u64>,
 }
 
 impl fmt::Display for BadFrame {
@@ -101,8 +103,11 @@ pub fn reads_directly(text: &str) -> bool {
 /// Two passes: the frame with its data kept as written, then the data read for its channel. Reads
 /// every frame [`decode`] takes and names the reason for one it does not.
 pub(crate) fn decode_in_two(text: &str) -> Result<Frame, BadFrame> {
-    let head: Head<'_> = serde_json::from_str(text)
-        .map_err(|error| BadFrame { channel: None, detail: format!("{error} in {}", shown(text)) })?;
+    let head: Head<'_> = serde_json::from_str(text).map_err(|error| BadFrame {
+        channel: None,
+        detail: format!("{error} in {}", shown(text)),
+        post_id: None,
+    })?;
     let channel = head.channel.as_ref();
     let data = head.data.map(RawValue::get);
     let typed = Typed { channel, data };
@@ -132,7 +137,7 @@ struct Typed<'a> {
 
 impl<'a> Typed<'a> {
     fn fail(&self, detail: String) -> BadFrame {
-        BadFrame { channel: Some(self.channel.to_owned()), detail }
+        BadFrame { channel: Some(self.channel.to_owned()), detail, post_id: None }
     }
 
     fn data(&self) -> Result<&'a str, BadFrame> {
@@ -159,8 +164,18 @@ impl<'a> Typed<'a> {
         Some(frame.map_err(|error| self.fail(format!("{error} in {}", shown(data)))))
     }
 
+    /// A post's answer. One that does not read still says which post it answers, when its id does.
     fn reply(&self) -> Result<Reply, BadFrame> {
+        #[derive(Deserialize)]
+        struct OnlyId {
+            id: u64,
+        }
         let data = self.data()?;
+        self.answer(data)
+            .map_err(|bad| BadFrame { post_id: serde_json::from_str::<OnlyId>(data).ok().map(|only| only.id), ..bad })
+    }
+
+    fn answer(&self, data: &str) -> Result<Reply, BadFrame> {
         let reply: RawReply<'_> =
             serde_json::from_str(data).map_err(|error| self.fail(format!("{error} in {}", shown(data))))?;
         let payload = reply.response.payload.get();

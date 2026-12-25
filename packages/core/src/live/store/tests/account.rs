@@ -55,7 +55,8 @@ fn fills_frame(snapshot: bool, ids: &[(u64, u64)]) -> Frame {
 /// The recorded snapshot (30 fills, oldest first) is kept newest first, the fills of one
 /// transaction sharing a hash all kept; the live fill after it is added once. A fill is the same
 /// fill by its `tid` and `oid`: the two sides of one trade share a `tid` and can both be the
-/// account's. A snapshot is the whole history again.
+/// account's. A snapshot that shares a fill with what is held goes on from it, as after a reconnect;
+/// one that shares none is the whole history again, since fills between the two may be missing.
 #[test]
 fn fills_from_the_socket_are_held_newest_first_once_each() {
     let mut store = store();
@@ -83,6 +84,11 @@ fn fills_from_the_socket_are_held_newest_first_once_each() {
     assert_eq!(fills(&store, second()).len(), 5, "both sides of one trade are two fills");
     let _ = store.apply(4, &fills_frame(true, &[(9, 9)]));
     assert_eq!(fills(&store, second()), [(1791480468944, 9)], "a snapshot is the whole history again");
+    let _ = store.apply(5, &fills_frame(false, &[(10, 10), (11, 11)]));
+    let _ = store.apply(6, &fills_frame(true, &[(11, 11), (12, 12)]));
+    let mut tids: Vec<u64> = fills(&store, second()).into_iter().map(|(_, tid)| tid).collect();
+    tids.sort_unstable();
+    assert_eq!(tids, [9, 10, 11, 12], "the next socket's snapshot goes on from what is held");
 }
 
 /// `userFills` read whole replaces what is held; `userFillsByTime` adds a window to it.

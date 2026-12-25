@@ -27,6 +27,26 @@ fn requests_and_answers_carry_their_headers_whatever_their_case() {
     }
 }
 
+/// Without an answer, or with a gateway's 5xx, an action may have landed; refused or never sent, it has
+/// not.
+#[test]
+fn only_a_missing_answer_or_a_5xx_leaves_open_whether_an_action_landed() {
+    let status = |status: u16| TransportError::Status { status, body: String::new() };
+    for (error, open) in [
+        (TransportError::Unreachable("timed out".to_owned()), true),
+        (status(502), true),
+        (status(504), true),
+        (status(500), true),
+        (status(422), false),
+        (status(307), false),
+        (TransportError::RateLimited { retry_after_ms: Some(2_000) }, false),
+        (TransportError::Offline(String::new()), false),
+    ] {
+        assert_eq!(error.may_have_landed(), open, "{error}");
+        assert_eq!(crate::client::ApiError::Transport(error.clone()).may_have_landed(), open, "{error}");
+    }
+}
+
 /// What carries a signature is a post to `/exchange` or a raw HyperEVM transaction, and only
 /// that is refused, and only by an `offline` build.
 #[test]

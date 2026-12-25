@@ -22,18 +22,19 @@ impl Store {
         self.book(coin).map_or((None, None), |book| (book.bids.first().copied(), book.asks.first().copied()))
     }
 
-    /// A coin's mid: halfway between the touch where a book with both sides is held (sent on
-    /// every change), else what `allMids` said, else the context's.
+    /// A coin's mid, as the venue told it last: halfway between the touch of the book held, where it
+    /// has both sides, or what `allMids` said, whichever was heard later (a full book can be seconds
+    /// apart), the book when both were heard at once; with neither, the context's.
     #[must_use]
     pub fn mid(&self, coin: &str) -> Option<Dec> {
-        if let Some(mid) = self.book(coin).and_then(|book| book.mid()) {
-            return Some(mid);
-        }
+        let touch = self.book(coin).and_then(|book| Some((book.heard, book.mid()?)));
         let dex = split_coin(coin).map_or("", |(dex, _)| dex);
-        if let Some(mid) = self.markets.mids.get(dex).and_then(|mids| mids.get(coin)) {
-            return Some(*mid);
+        let told = self.markets.mids.get(dex).and_then(|mids| Some((mids.heard, *mids.get(coin)?)));
+        match (touch, told) {
+            (Some((book, _)), Some((mids, mid))) if mids > book => Some(mid),
+            (Some((_, mid)), _) | (None, Some((_, mid))) => Some(mid),
+            (None, None) => self.context(coin).and_then(|ctx| ctx.mid()),
         }
-        self.context(coin).and_then(|ctx| ctx.mid())
     }
 
     /// One perp dex's mids, `""` the first.
@@ -58,7 +59,9 @@ impl Store {
         self.markets.tapes.get(coin)
     }
 
-    /// A market's candles at `interval`, oldest first, the last one perhaps still forming.
+    /// A market's candles at `interval`, oldest first, the last one perhaps still forming. The socket
+    /// sends only the one forming now, so after it was down the ones it missed are missing here until a
+    /// `candleSnapshot` is read into the store ([`Read::Candles`](crate::live::store::Read::Candles)).
     #[must_use]
     pub fn candles(&self, coin: &str, interval: Interval) -> Option<&Stamped<Vec<Candle>>> {
         self.markets.candles.get(&(coin.to_owned(), interval))

@@ -18,6 +18,7 @@ fn a_read_weighs_its_kind_and_its_items_and_an_action_its_batch() {
         ("userFills", 45, 22),
         ("fundingHistory", 40, 22),
         ("candleSnapshot", 130, 22),
+        ("userNonFundingLedgerUpdates", 2_000, 120),
     ] {
         assert_eq!(read_weight(kind, items), weight, "{kind} with {items} items");
     }
@@ -95,4 +96,40 @@ fn a_burst_is_one_strike_and_only_a_success_after_the_last_strike_clears_them() 
     gate.passed(ok);
     let fresh = gate.open(14_000).unwrap();
     assert_eq!(gate.struck(fresh, 14_000, None), 2_000, "a success after the last strike starts over");
+}
+
+/// A clock set back an hour neither keeps the gate closed for that hour nor keeps the minute full.
+#[test]
+fn a_clock_that_steps_back_holds_nothing_longer() {
+    const HOUR: u64 = 3_600_000;
+    let mut gate = Gate::default();
+    let ticket = gate.open(HOUR).unwrap();
+    assert_eq!(gate.struck(ticket, HOUR, None), 2_000);
+    assert_eq!(gate.open(500).map(|_| ()), Err(2_000), "the wait starts over from the time it is now");
+    assert_eq!(gate.cooldown_ms(1_500), 1_000);
+    assert!(gate.open(2_500).is_ok());
+
+    let mut meter = Meter::default();
+    for _ in 0..48 {
+        meter.record(HOUR, "metaAndAssetCtxs", 20);
+    }
+    meter.refuse(HOUR);
+    assert_eq!(meter.wait_for(1_000, 20), Some(WINDOW_MS), "counted as just sent");
+    assert_eq!(meter.wait_for(1_000 + WINDOW_MS, 20), None);
+    assert_eq!(meter.spent(1_000 + WINDOW_MS).refused, 0);
+}
+
+/// What an answer lists is added to its request, the last of its kind.
+#[test]
+fn what_an_answer_lists_is_added_to_its_request() {
+    let mut meter = Meter::default();
+    meter.record(0, "userFills", 20);
+    meter.record(10, "l2Book", 2);
+    meter.add(50, "userFills", 100);
+    let spent = meter.spent(60);
+    let kinds: Vec<(&str, u32, u32)> =
+        spent.kinds.iter().map(|kind| (kind.name.as_str(), kind.count, kind.weight)).collect();
+    assert_eq!(kinds, [("userFills", 1, 120), ("l2Book", 1, 2)]);
+    meter.add(70_000, "userFills", 5);
+    assert_eq!(meter.spent(70_000).minute, 5, "answered after its request left the minute");
 }

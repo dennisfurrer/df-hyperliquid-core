@@ -11,7 +11,7 @@
 //! ```
 //!
 //! A [`Native`] future must be polled inside a tokio runtime. Nothing here
-//! retries. [`keep_warm`] holds a client's connection open between orders, so
+//! retries or follows a redirect, so a signed body goes to one address once. [`keep_warm`] holds a client's connection open between orders, so
 //! the first one after a quiet spell skips DNS and the TLS handshake. With the `grpc` feature,
 //! [`grpc::Stream`] runs a gRPC call, such as one of Dwellir's market streams, over TLS.
 
@@ -47,11 +47,19 @@ impl Native {
     /// still have landed.
     #[must_use]
     pub fn with_timeout(timeout: Duration) -> Self {
-        let client = reqwest::Client::builder().timeout(timeout).build().unwrap_or_else(|_| reqwest::Client::new());
+        let client = reqwest::Client::builder()
+            .timeout(timeout)
+            .redirect(reqwest::redirect::Policy::none())
+            .retry(reqwest::retry::never())
+            .build()
+            .unwrap_or_else(|_| reqwest::Client::new());
         Native { client }
     }
 
-    /// Requests through a client the program built itself: its own user agent, pool or timeouts.
+    /// Requests through a client the program built itself: its own user agent, pool or timeouts. Unless
+    /// told not to, reqwest follows redirects and sends a request again when a server refused its
+    /// HTTP/2 stream, a signed body included: build it with `redirect(Policy::none())` and
+    /// `retry(reqwest::retry::never())`.
     #[must_use]
     pub const fn with_client(client: reqwest::Client) -> Self {
         Native { client }
@@ -97,15 +105,15 @@ fn method(method: Method) -> reqwest::Method {
 /// How often [`keep_warm`] reads, well inside the time a pooled connection is kept idle.
 pub const KEEP_WARM: Duration = Duration::from_secs(30);
 
-/// Warms `client` every `every` while anything else holds it, and ends by itself once the last
-/// holder lets go. Each warm is [`Client::warm`]: one of the lightest reads, never signed.
+/// Warms `client` every `every`, a second at least, while anything else holds it, and ends by itself
+/// once the last holder lets go. Each warm is [`Client::warm`]: one of the lightest reads, never signed.
 pub fn keep_warm<S: Send + Sync + 'static>(
     client: &Arc<Client<Native, S>>,
     every: Duration,
 ) -> tokio::task::JoinHandle<()> {
     let held = Arc::downgrade(client);
     tokio::spawn(async move {
-        let mut ticks = tokio::time::interval(every);
+        let mut ticks = tokio::time::interval(every.max(Duration::from_secs(1)));
         loop {
             ticks.tick().await;
             let Some(client) = held.upgrade() else {

@@ -67,6 +67,13 @@ pub(super) fn connect(global: &JsValue, url: &str) -> Result<WebSocket, String> 
     Ok(socket.unchecked_into())
 }
 
+/// The global `performance` and its `now`, a clock no step of the system's moves, if the runtime has it.
+pub(super) fn monotonic(global: &JsValue) -> Option<(JsValue, Function)> {
+    let performance = Reflect::get(global, &JsValue::from_str("performance")).ok()?;
+    let now = function(&performance, "now")?;
+    Some((performance, now))
+}
+
 /// The global function `name`, if the runtime has it.
 pub(super) fn function(global: &JsValue, name: &str) -> Option<Function> {
     Reflect::get(global, &JsValue::from_str(name)).ok()?.dyn_into().ok()
