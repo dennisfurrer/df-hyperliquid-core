@@ -1,7 +1,10 @@
-//! How accounts are set up, read from mainnet: subaccounts and a subaccount where it lives,
-//! referrals and what each address may still send.
+//! How accounts are set up, read from mainnet: subaccounts and a subaccount at its own address,
+//! referrals, what each address may still send, and what the venue's interface lets one do.
 
-use df_hyperliquid_core::account::{abstraction, clearinghouse_state, rate_limit, referral, spot_state, sub_accounts};
+use df_hyperliquid_core::account::{
+    abstraction, clearinghouse_state, is_vip, legal_check, rate_limit, referral, spot_state, sub_account_states,
+    sub_accounts,
+};
 use df_hyperliquid_core::markets::Dex;
 
 use super::{BUILDER, FRESH, UNIFIED, UNIFIED_SUB, address};
@@ -23,6 +26,27 @@ async fn subaccounts_read_from_the_master_and_at_their_own_address() {
     same_shape(&client, "account/spot_sub_mainnet.json");
     clearinghouse_state(&client, sub, Dex::Main).await.unwrap();
     same_shape(&client, "account/perp_sub_mainnet.json");
+}
+
+/// One read gives each subaccount's perps on every dex, its spot and its mode.
+#[tokio::test]
+#[ignore = "mainnet"]
+async fn subaccounts_read_on_every_dex_at_once() {
+    let client = reader();
+    let master = address("0xa46e24903ba8d854d7b830bc7179ad92c8508abf");
+    let states = sub_account_states(&client, master).await.unwrap();
+    assert!(states.iter().any(|sub| sub.on("").is_some()) && states.iter().all(|sub| sub.master == master));
+    same_shape(&client, "account/sub_states_mainnet.json");
+    assert_eq!(sub_account_states(&client, address(FRESH)).await.unwrap(), []);
+}
+
+#[tokio::test]
+#[ignore = "mainnet"]
+async fn an_address_reads_whether_it_may_trade_and_whether_it_is_a_vip() {
+    let client = reader();
+    legal_check(&client, address(BUILDER)).await.unwrap();
+    same_shape(&client, "account/legal_check_mainnet.json");
+    is_vip(&client, address(BUILDER)).await.unwrap();
 }
 
 #[tokio::test]

@@ -1,7 +1,9 @@
 //! Money moved through the [`Client`]: USDC and a spot token to another account, USDC between an
 //! account's own balances by its key or its agent, a token to HyperEVM and back, and USDC in
-//! through the Arbitrum bridge. Every user-signed action names mainnet's chain; every L1 one
-//! recovers to the key that should have signed it.
+//! through the Arbitrum bridge; USDC to and from HyperEVM in [`usdc`]. Every user-signed action names
+//! mainnet's chain; every L1 one recovers to the key that should have signed it.
+
+mod usdc;
 
 use std::future::Future;
 

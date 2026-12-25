@@ -12,7 +12,7 @@ use df_hyperliquid_core::Address;
 /// A unified account, and its subaccount.
 const UNIFIED: &str = "0x114dc2c90b61ef68b6ccb45d8e9902609cb08f9d";
 const UNIFIED_SUB: &str = "0x1a16ca90bc961b6bce46f400be2afb0f9f71b93f";
-/// HLP's leader, a standard account.
+/// HLP's leader when the recordings were taken, a standard account.
 const LEADER: &str = "0x677d831aef5328190852e24f13c46cac05f984e7";
 /// A builder.
 const BUILDER: &str = "0x6967d7acd1ec5f210e9590666498e0cc5d13a843";

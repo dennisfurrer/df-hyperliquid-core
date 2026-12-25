@@ -32,7 +32,7 @@ fn hype_is_the_network_s_own_token() {
         assert!(listed.is_hype(network), "{network}");
         let usdc = token(network, "USDC");
         assert_eq!(usdc.wire(), network.usdc().wire, "{network}");
-        assert_eq!(SpotToken::from(network.usdc()).wire(), usdc.wire(), "{network}");
+        assert_eq!(SpotToken::from(network.usdc()), usdc, "{network}, its link to HyperEVM with it");
     }
     assert_eq!((Network::Mainnet.hype().index, Network::Testnet.hype().index), (150, 1105));
     let testnet_150 = token(Network::Testnet, "ALERTT");

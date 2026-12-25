@@ -1,7 +1,7 @@
 //! A fill and the fee answer as the venue writes them. Live answers, mainnet, 2026-10-08, from one
 //! account: fills of each direction and fee token, and its fee schedule. Beside them the venue's
 //! own builder fill from its info endpoint docs, since no recorded fill paid one, a recorded socket
-//! `userFills` row from a liquidation, and two more `userFees` answers, one trimmed to what a fee
+//! `userFills` row from a liquidation, and three more `userFees` answers, one trimmed to what a fee
 //! figure needs. The reads run in the mocked journeys.
 
 use super::*;
@@ -9,6 +9,8 @@ use crate::account::fixtures::FEES_UNIFIED;
 
 const FILLS: &str = include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/fixtures/trade/user_fills.json"));
 const FEES: &str = include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/fixtures/trade/user_fees.json"));
+const FEES_TRIALS: &str =
+    include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/fixtures/account/fees_trials_mainnet.json"));
 
 /// The info endpoint page's perp fill, comments taken out.
 const DOCS_FILL: &str = r#"{"closedPnl":"0.0","coin":"AVAX","crossed":false,"dir":"Open Long","hash":"0xa166e3fa63c25663024b03f2e0da011a00307e4017465df020210d3d432e7cb8","oid":90542681,"px":"18.435","side":"B","startPosition":"26.86","sz":"93.53","time":1681222254710,"fee":"0.01","feeToken":"USDC","builderFee":"0.01","tid":118906512037719}"#;
@@ -90,6 +92,14 @@ fn the_fee_answer_reads_as_fractions_and_sums_every_day_it_sends() {
     assert_eq!((tiered.fee_schedule.cross, tiered.fee_schedule.add), (dec("0.00045"), dec("0.00015")), "the base");
     assert_eq!(tiered.active_staking_discount.map(|staking| staking.discount), Some(Dec::ZERO));
     assert_eq!(tiered.daily_user_vlm.len(), 15, "fourteen days and today");
+    assert_eq!(tiered.fee_schedule.tiers.vip[0].trial_min_account_value, None, "recorded before the venue said");
+
+    // An account that has never been on a trial, 2026-12-24.
+    let trials: UserFees = serde_json::from_str(FEES_TRIALS).unwrap();
+    let tiers = &trials.fee_schedule.tiers;
+    assert_eq!(tiers.vip[0].trial_min_account_value, Some(dec("1000")));
+    assert_eq!(tiers.mm[2].trial_min_account_value, Some(dec("300000")));
+    assert_eq!((trials.trial, trials.last_finished_trial, trials.token_to_fee_trial_escrow), (None, None, vec![]));
 
     for (said, volume) in [
         (FEES_TRIMMED, "1498828.1100000001"),

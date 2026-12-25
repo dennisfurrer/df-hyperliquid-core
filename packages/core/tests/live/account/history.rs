@@ -55,10 +55,11 @@ async fn the_trader_s_latest_fills_read_split_and_aggregated() {
 #[ignore = "mainnet"]
 async fn fees_read_for_a_trader_and_a_tiered_account() {
     let client = reader();
+    let trials = "account/fees_trials_mainnet.json";
     user_fees(&client, address(TRADER)).await.unwrap();
-    same_shape(&client, "trade/user_fees.json");
+    same_shape_as_any(&client, &["trade/user_fees.json", trials]);
     user_fees(&client, address(UNIFIED)).await.unwrap();
-    same_shape(&client, "account/fees_unified.json");
+    same_shape_as_any(&client, &["account/fees_unified.json", trials]);
 }
 
 #[tokio::test]

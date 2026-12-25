@@ -1,7 +1,11 @@
 //! Earning through the [`Client`]: HYPE staked and delegated, a whole stake read back and a
 //! delegation taken out of it, HLP joined and left against its details and the account's equity,
 //! and lending against the reserves. Staking is user-signed for mainnet's chain; vault and lending
-//! moves are L1 actions that recover to the account's key.
+//! moves are L1 actions that recover to the account's key. Leading a vault of one's own, and linking a
+//! staking account to a trading one, have a file each.
+
+mod lead;
+mod link;
 
 use df_hyperliquid_core::client::ApiError;
 use df_hyperliquid_core::earn::lending::{

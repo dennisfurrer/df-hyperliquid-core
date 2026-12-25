@@ -4,6 +4,7 @@
 
 use crate::client::{Network, Token};
 use crate::transfer::evm::{HYPE_SYSTEM, system_address};
+use crate::transfer::evm_usdc::deposit_wallet;
 use crate::utils::Address;
 use serde::Deserialize;
 
@@ -83,16 +84,19 @@ impl SpotToken {
     }
 }
 
-/// USDC or HYPE from the network itself, with no link to HyperEVM read: HYPE
-/// needs none, and USDC does not cross here.
+/// USDC with its link to HyperEVM, or HYPE, which needs none there: the network's own, with no
+/// `spotMeta` read.
 impl From<Token> for SpotToken {
     fn from(token: Token) -> SpotToken {
+        let usdc_on = Network::ALL.into_iter().find(|network| network.usdc() == token);
         SpotToken {
             name: token.name.to_owned(),
             index: token.index,
             token_id: token.token_id.to_owned(),
             wei_decimals: token.wei_decimals,
-            evm_contract: None,
+            // USDC counts eight decimals on Core and six on HyperEVM.
+            evm_contract: usdc_on
+                .map(|network| EvmContract { address: deposit_wallet(network), extra_wei_decimals: -2 }),
         }
     }
 }

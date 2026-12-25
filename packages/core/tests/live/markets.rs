@@ -60,6 +60,9 @@ async fn the_main_dex_lists_each_perp_with_its_context_and_its_cap() {
     let capped = perps::perps_at_open_interest_cap(&client, Dex::Main).await.unwrap();
     assert!(capped.iter().all(|coin| listed.find(0, coin).is_some()), "{capped:?}");
     same_shape(&client, "perps/perps_at_open_interest_cap_mainnet.json");
+    let bounds = perps::max_market_order_ntls(&client).await.unwrap();
+    assert!(perps::max_market_order_ntl(&bounds, 40) > perps::max_market_order_ntl(&bounds, 3));
+    same_shape(&client, "perps/max_market_order_ntls_mainnet.json");
 }
 
 #[tokio::test]

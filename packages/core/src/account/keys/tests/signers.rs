@@ -5,6 +5,7 @@ use crate::utils::json::Json;
 
 const NKTKAS: &str = include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/vectors/nktkas-0.33.2.json"));
 const PARITY: &str = include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/vectors/nktkas-0.33.3-parity.json"));
+const ADDITIONS: &str = include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/vectors/nktkas-0.33.3-additions.json"));
 const SESSION: &str = include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/vectors/session.json"));
 
 /// User-signed actions recover to the agent, which holds nothing; subaccount actions, opening a
@@ -96,12 +97,17 @@ fn the_other_implementations_agree_on_who_signs_what() {
             assert_eq!(kind.is_user_signed(), user_signed, "{name}");
         }
     }
-    let file = Json::parse(PARITY).unwrap();
-    for (list, user_signed) in [("userSigned", true), ("l1", false)] {
-        for case in file.get(list).and_then(Json::as_array).unwrap() {
-            let name = case.get("action").and_then(|action| action.get("type")).and_then(Json::as_str).unwrap();
-            let kind = ActionKind::from_wire(name).unwrap_or_else(|| panic!("{name} is a kind"));
-            assert_eq!(kind.is_user_signed(), user_signed, "{name}");
+    for file in [PARITY, ADDITIONS].map(|file| Json::parse(file).unwrap()) {
+        for (list, user_signed) in [("userSigned", true), ("l1", false)] {
+            for case in file.get(list).and_then(Json::as_array).unwrap() {
+                let name = case.get("action").and_then(|action| action.get("type")).and_then(Json::as_str).unwrap();
+                // A deployer's and a validator's actions are not an account's, and have no kind.
+                if name == "perpDeploy" || name == "validatorL1Vote" {
+                    continue;
+                }
+                let kind = ActionKind::from_wire(name).unwrap_or_else(|| panic!("{name} is a kind"));
+                assert_eq!(kind.is_user_signed(), user_signed, "{name}");
+            }
         }
     }
     let session = Json::parse(SESSION).unwrap();

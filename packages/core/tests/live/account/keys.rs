@@ -1,8 +1,9 @@
 //! Who signs for an account, read from mainnet: what the venue knows each kind of address as, named
-//! agents, an approved builder fee, and whether the builder can be paid.
+//! agents, a multi-sig account's signers, an approved builder fee, and whether the builder can be paid.
 
 use df_hyperliquid_core::account::{
-    Role, approved_builders, builder_readiness, clearinghouse_state, extra_agents, max_builder_fee, role, spot_state,
+    Role, approved_builders, auth_state, builder_readiness, clearinghouse_state, extra_agents, max_builder_fee,
+    multi_sig_signers, role, spot_state,
 };
 use df_hyperliquid_core::markets::Dex;
 
@@ -36,6 +37,20 @@ async fn named_agents_read_for_an_account_with_some_and_one_with_none() {
     same_shape(&client, "account/agents_builder.json");
     assert_eq!(extra_agents(&client, address(FRESH)).await.unwrap(), []);
     same_shape(&client, "account/agents_none_mainnet.json");
+}
+
+/// Hardhat's account #2, whose key is public, was made a multi-sig account on mainnet in 2025.
+#[tokio::test]
+#[ignore = "mainnet"]
+async fn a_multi_sig_account_names_its_signers_and_another_account_none() {
+    let client = reader();
+    let shared = address("0x3c44cdddb6a900fa2b585dd299e03d12fa4293bc");
+    let signers = multi_sig_signers(&client, shared).await.unwrap().unwrap();
+    assert!(usize::from(signers.threshold) <= signers.authorized_users.len());
+    same_shape(&client, "account/multi_sig_signers_mainnet.json");
+    assert_eq!(multi_sig_signers(&client, address(BUILDER)).await.unwrap(), None);
+    assert!(auth_state(&client, address(BUILDER)).await.unwrap().signs_alone());
+    same_shape(&client, "account/auth_state_mainnet.json");
 }
 
 #[tokio::test]

@@ -1,6 +1,7 @@
 //! A fake Hyperliquid behind the [`Http`] wire, for whole journeys through a [`Client`]:
 //!
-//! - `/info` answers each read from the recording it was given for that `type` ([`info`]).
+//! - `/info` answers each read from the recording it was given for that `type` ([`info`]), and the
+//!   explorer likewise.
 //! - `/exchange` checks every action the way the venue does before it answers: the nonce is
 //!   fresh and inside the venue's window, and an L1 action's signer is recovered from the JSON
 //!   exactly as posted (re-packed as msgpack, key order kept), so a body that differs from what
@@ -107,7 +108,7 @@ impl Venue {
         let body = String::from_utf8(request.body.clone()).unwrap();
         let api = self.network.api_url();
         let failure = self.failure(&request.url);
-        if request.url == format!("{api}/info") {
+        if request.url == format!("{api}/info") || request.url == self.network.explorer_url() {
             self.read(&body, failure)
         } else if request.url == format!("{api}/exchange") {
             self.act(&body, failure)

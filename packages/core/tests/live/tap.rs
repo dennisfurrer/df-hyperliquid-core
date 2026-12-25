@@ -4,6 +4,7 @@
 use std::cell::RefCell;
 use std::future::Future;
 use std::path::PathBuf;
+use std::time::Duration;
 
 use df_hyperliquid_core::client::native::{Native, clock};
 use df_hyperliquid_core::client::{Http, Request, Response, TransportError};
@@ -23,10 +24,31 @@ impl Http for Tap {
     fn send(&self, request: Request) -> impl Future<Output = Result<Response, TransportError>> {
         let body = String::from_utf8_lossy(&request.body).into_owned();
         async move {
-            let answer = self.wire.send(request).await?;
+            let answer = patient(&self.wire, request).await?;
             self.kept.borrow_mut().push((body, answer.text()));
             Ok(answer)
         }
+    }
+}
+
+/// Sends `request`, and again every ten seconds while the venue answers 429, for up to two minutes: the
+/// suite as a whole may spend more than one address has for a minute, and each test counts only its own.
+/// One that finds no venue is sent twice more: every test opens a connection of its own, and some
+/// networks drop a few.
+pub async fn patient(wire: &Native, request: Request) -> Result<Response, TransportError> {
+    let mut sent = 1;
+    loop {
+        let answer = wire.send(request.clone()).await;
+        let most = match &answer {
+            Ok(answer) if answer.status == 429 => 12,
+            Err(TransportError::Unreachable(_)) => 3,
+            _ => return answer,
+        };
+        if sent >= most {
+            return answer;
+        }
+        sent += 1;
+        tokio::time::sleep(Duration::from_secs(10)).await;
     }
 }
 

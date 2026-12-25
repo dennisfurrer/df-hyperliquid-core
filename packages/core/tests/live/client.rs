@@ -2,7 +2,9 @@
 //! read precompile through the crate's typed reads. Each answer must read into its type, and its
 //! JSON-RPC envelope must have the shape of the recording the mocked suite replays
 //! (`vectors/hyperevm_mainnet.json`, and `vectors/hyperevm_blocks_mainnet.json` for the block-level
-//! reads). No transaction is ever sent.
+//! reads). No transaction is ever sent. The L1's own explorer and a node's reads are in [`node`].
+
+mod node;
 
 use std::cell::RefCell;
 
@@ -14,7 +16,7 @@ use df_hyperliquid_core::client::evm::precompiles::{
     withdrawable,
 };
 use df_hyperliquid_core::client::evm::rpc::BlockTag::{Latest, Number};
-use df_hyperliquid_core::client::evm::{ReadError, Rpc, RpcError, U256};
+use df_hyperliquid_core::client::evm::{CallRequest, ReadError, Rpc, RpcError, U256};
 use df_hyperliquid_core::client::native::Native;
 use df_hyperliquid_core::client::{Http, Request, Response, TransportError, USDC_INDEX};
 use df_hyperliquid_core::utils::{Address, Dec};
@@ -22,11 +24,12 @@ use serde_json::Value;
 
 use crate::shape::added;
 use crate::support::vector;
+use crate::tap::patient;
 
 const HLP: &str = "0xdfc24b077bc1425ad1dea75bcb6f8158e10df303";
 /// A depositor in HLP with nothing lent or borrowed when recorded.
 const FOLLOWER: &str = "0x03e161499870b0a37549b16a5d33e0582fe1255e";
-/// HLP's leader.
+/// HLP's leader when the recordings were taken.
 const LEADER: &str = "0x677d831aef5328190852e24f13c46cac05f984e7";
 /// The account the recorded staking reads were made for.
 const DELEGATOR: &str = "0x0a3343b600d81cdaac131342652241cd32e14349";
@@ -45,13 +48,13 @@ struct Kept {
 
 impl Http for Kept {
     async fn send(&self, request: Request) -> Result<Response, TransportError> {
-        let answer = self.wire.send(request).await?;
+        let answer = patient(&self.wire, request).await?;
         self.answers.borrow_mut().push(answer.text());
         Ok(answer)
     }
 }
 
-fn node() -> Rpc<Kept> {
+fn hyperevm() -> Rpc<Kept> {
     Rpc::hyperevm(Kept { wire: Native::new(), answers: RefCell::default() }, Network::Mainnet)
 }
 
@@ -82,7 +85,7 @@ fn same_shape(rpc: &Rpc<Kept>, recorded: &str) {
 #[tokio::test]
 #[ignore = "mainnet"]
 async fn hyperevm_is_chain_999_and_its_blocks_move_on() {
-    let rpc = node();
+    let rpc = hyperevm();
     assert_eq!(rpc.chain_id().await, Ok(Network::Mainnet.evm_chain_id()));
     same_shape(&rpc, "eth_chainId");
     assert!(rpc.block_number().await.unwrap() > 0x2dc_97bf, "past the recorded height");
@@ -96,7 +99,7 @@ async fn hyperevm_is_chain_999_and_its_blocks_move_on() {
 #[tokio::test]
 #[ignore = "mainnet"]
 async fn a_block_s_transactions_receipts_and_system_transactions_read_by_number_and_by_hash() {
-    let rpc = node();
+    let rpc = hyperevm();
     assert_eq!(rpc.net_version().await, Ok(Network::Mainnet.evm_chain_id()));
     same_shape(&rpc, "net_version");
     assert!(rpc.client_version().await.unwrap().starts_with("hyperliquid evm"));
@@ -136,7 +139,7 @@ async fn a_block_s_transactions_receipts_and_system_transactions_read_by_number_
 #[tokio::test]
 #[ignore = "mainnet"]
 async fn fees_and_a_balance_read_as_exact_integers() {
-    let rpc = node();
+    let rpc = hyperevm();
     let gas_price = rpc.gas_price().await.unwrap();
     same_shape(&rpc, "eth_gasPrice");
     let history = rpc.fee_history(2, Latest, &[25, 75]).await.unwrap();
@@ -151,7 +154,7 @@ async fn fees_and_a_balance_read_as_exact_integers() {
 #[tokio::test]
 #[ignore = "mainnet"]
 async fn btc_and_hype_prices_read_from_the_precompiles() {
-    let rpc = node();
+    let rpc = hyperevm();
     for (perp, sz_decimals, coin) in [(BTC, 5, "BTC"), (HYPE, 2, "HYPE")] {
         let info = rpc.read(&perp_asset_info(perp)).await.unwrap();
         same_shape(&rpc, "perpAssetInfo");
@@ -174,7 +177,7 @@ async fn btc_and_hype_prices_read_from_the_precompiles() {
 #[tokio::test]
 #[ignore = "mainnet"]
 async fn the_hlp_vault_reads_from_the_precompiles() {
-    let rpc = node();
+    let rpc = hyperevm();
     let hlp = a(HLP);
     assert_eq!(rpc.read(&core_user_exists(hlp)).await, Ok(true));
     same_shape(&rpc, "coreUserExists");
@@ -197,7 +200,7 @@ async fn the_hlp_vault_reads_from_the_precompiles() {
 #[tokio::test]
 #[ignore = "mainnet"]
 async fn listed_tokens_and_pairs_read_from_the_precompiles() {
-    let rpc = node();
+    let rpc = hyperevm();
     let pair = rpc.read(&spot_info(HYPE_PAIR)).await.unwrap();
     same_shape(&rpc, "spotInfo");
     assert_eq!(pair.tokens, [150, 0], "HYPE against USDC");
@@ -213,7 +216,7 @@ async fn listed_tokens_and_pairs_read_from_the_precompiles() {
 #[tokio::test]
 #[ignore = "mainnet"]
 async fn staking_lending_and_outcomes_read_from_the_precompiles() {
-    let rpc = node();
+    let rpc = hyperevm();
     let staked = rpc.read(&delegations(a(DELEGATOR))).await.unwrap();
     same_shape(&rpc, "delegations");
     let summary = rpc.read(&delegator_summary(a(DELEGATOR))).await.unwrap();
@@ -233,4 +236,27 @@ async fn staking_lending_and_outcomes_read_from_the_precompiles() {
     let outcome = rpc.read(&outcome_status(1473)).await.unwrap();
     same_shape(&rpc, "outcomeStatus");
     assert!(!matches!(outcome.state(), OutcomeState::NeverExisted | OutcomeState::Other(_)), "{outcome:?}");
+}
+
+/// USDC's contract in `spotMeta` is Circle's deposit wallet, which holds the ERC-20 the crate names.
+#[tokio::test]
+#[ignore = "mainnet"]
+async fn usdc_on_hyperevm_is_where_the_crate_says_it_is() {
+    use df_hyperliquid_core::markets::spot::spot_meta;
+    use df_hyperliquid_core::transfer::{SpotToken, erc20, evm_usdc};
+
+    let rpc = hyperevm();
+    let (usdc, wallet) = (evm_usdc::evm_usdc(Network::Mainnet), evm_usdc::deposit_wallet(Network::Mainnet));
+    let symbol = rpc.call(&CallRequest::to(usdc, erc20::symbol()), Latest).await.unwrap();
+    assert_eq!(erc20::read_symbol(&symbol).as_deref(), Ok("USDC"));
+    let held = rpc.call(&CallRequest::to(usdc, erc20::balance_of(wallet)), Latest).await.unwrap();
+    assert!(erc20::read_amount(&held).unwrap().to_dec(6).unwrap() > Dec::from_int(1_000_000), "what backs Core's");
+    let meta = spot_meta(&crate::tap::reader()).await.unwrap();
+    let listed =
+        meta.tokens.iter().find(|token| token.index == USDC_INDEX).and_then(|token| token.evm_contract.as_ref());
+    let ours = SpotToken::from(Network::Mainnet.usdc()).evm_contract.unwrap();
+    assert_eq!(
+        listed.map(|link| (link.address, link.extra_wei_decimals)),
+        Some((ours.address, ours.extra_wei_decimals))
+    );
 }

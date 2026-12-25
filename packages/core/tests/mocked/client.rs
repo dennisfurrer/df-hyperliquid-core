@@ -1,11 +1,13 @@
 //! The [`Client`] itself: what its rate-limit gate lets out and holds back, how the venue's
 //! refusals, an error status and a lost answer reach the caller, and how actions are signed for
-//! an account, a vault and a network. HyperEVM goes through an [`Rpc`] instead: its JSON-RPC and
-//! CoreWriter in [`hyperevm`], its read precompiles in [`precompiles`].
+//! an account, a vault and a network. What a node's operator reads and bids is in [`node`]. HyperEVM
+//! goes through an [`Rpc`] instead: its JSON-RPC and CoreWriter in [`hyperevm`], its read precompiles
+//! in [`precompiles`].
 //!
 //! [`Rpc`]: df_hyperliquid_core::client::evm::Rpc
 
 mod hyperevm;
+mod node;
 mod precompiles;
 
 use std::cell::Cell;

@@ -4,7 +4,7 @@
 use df_hyperliquid_core::account::clearinghouse_state;
 use df_hyperliquid_core::markets::{Dex, perps};
 use df_hyperliquid_core::trade::answer::{orders, taken};
-use df_hyperliquid_core::trade::margin::{margin, update_leverage_for};
+use df_hyperliquid_core::trade::margin::{margin, top_up, update_leverage_for};
 use df_hyperliquid_core::trade::orders::close;
 use df_hyperliquid_core::trade::{Close, LeverageError, MarginMode, Market, OrderAnswer};
 
@@ -69,4 +69,23 @@ async fn leverage_is_set_within_the_tier_the_position_reaches_then_isolated_marg
             r#"{"type":"updateIsolatedMargin","asset":0,"isBuy":true,"ntli":12500000}"#,
         ]
     );
+}
+
+/// The isolated long at 4x is topped up until it is at 2x: the leverage wanted goes on the wire, and the
+/// venue works out the margin. A cross position has no margin of its own to top up.
+#[tokio::test]
+async fn an_isolated_position_is_topped_up_to_a_lower_leverage() {
+    let client = client(
+        Venue::mainnet()
+            .info("meta", "perps/meta_mainnet.json")
+            .info("clearinghouseState", "perps/clearinghouse_isolated_mainnet.json")
+            .exchange("default"),
+    );
+    let market = btc(&client).await;
+    let state = clearinghouse_state(&client, key().address(), Dex::Main).await.unwrap();
+    let long = state.position("BTC").unwrap();
+    assert!(top_up(&market, long.szi, MarginMode::Cross, dec("2")).is_err());
+    let safer = top_up(&market, long.szi, long.leverage.mode(), dec("2")).unwrap();
+    assert_eq!(taken(&client.send(&safer).await.unwrap()), Ok(()));
+    assert_eq!(actions(&client), [r#"{"type":"topUpIsolatedOnlyMargin","asset":0,"leverage":"2"}"#]);
 }

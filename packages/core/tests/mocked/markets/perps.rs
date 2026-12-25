@@ -182,3 +182,22 @@ async fn a_hip3_perp_s_annotation_is_read_and_a_main_dex_perp_has_none() {
     );
     assert_eq!(btc, None);
 }
+
+/// The venue bounds one market order by its perp's leverage: 30M USDC on BTC at 40x, 500000 on a perp at
+/// 3x. The bound is on the notional, which is cut before the order is built.
+#[tokio::test]
+async fn a_market_order_is_kept_under_the_largest_the_venue_takes() {
+    let venue = Venue::mainnet()
+        .info("meta", "perps/meta_mainnet.json")
+        .info("maxMarketOrderNtls", "perps/max_market_order_ntls_mainnet.json");
+    let client = Client::reader(venue, Network::Mainnet, clock);
+
+    let meta = perps::meta(&client, Dex::Main).await.unwrap().unwrap();
+    let limits = perps::max_market_order_ntls(&client).await.unwrap();
+    let bound = |coin: &str| {
+        let perp = meta.universe.iter().find(|perp| perp.name == coin).unwrap();
+        perps::max_market_order_ntl(&limits, perp.max_leverage)
+    };
+    assert_eq!((bound("BTC"), bound("APEX")), (Some(dec("30000000")), Some(dec("500000"))));
+    assert_eq!(bodies(&client), [r#"{"type":"meta"}"#, r#"{"type":"maxMarketOrderNtls"}"#]);
+}
