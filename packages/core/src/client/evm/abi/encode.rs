@@ -42,11 +42,12 @@ fn fits(kind: &Kind, token: &Token) -> bool {
 
 /// Whether a two's complement word is the sign extension of its low `bits`.
 pub(super) fn sign_extended(word: &[u8; WORD], bits: u16) -> bool {
-    let spare = WORD - usize::from(bits) / 8;
+    let Some(spare) = WORD.checked_sub(usize::from(bits) / 8) else { return false };
     if spare == 0 {
         return true;
     }
-    let fill = if word[spare] & 0x80 == 0 { 0x00 } else { 0xff };
+    let Some(top) = word.get(spare) else { return false };
+    let fill = if top & 0x80 == 0 { 0x00 } else { 0xff };
     word[..spare].iter().all(|byte| *byte == fill)
 }
 

@@ -58,3 +58,14 @@ fn literals_written_read_back() {
     assert_eq!(fields[0], field(":path", "/pkg.Service/Method"));
     assert_eq!(fields[1], field("x-api-key", &"k".repeat(200)));
 }
+
+/// HTTP/2 lets a value hold any octet, and the table counts the octets sent.
+#[test]
+fn a_value_that_is_not_utf8_reads_and_keeps_its_place_in_the_table() {
+    let mut decoder = Decoder::new();
+    let latin = [&[0x40, 6][..], b"server", &[4], b"caf\xe9"].concat();
+    let fields = decoder.decode(&latin).unwrap();
+    assert_eq!(fields, [field("server", "caf\u{fffd}")]);
+    assert_eq!(decoder.size, 6 + 4 + 32);
+    assert_eq!(decoder.decode(&[0x80 | 62]).unwrap(), fields, "by its index");
+}

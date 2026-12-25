@@ -167,10 +167,11 @@ pub enum GrpcError {
     /// The server reset the call's stream (`RST_STREAM`) with this HTTP/2 error code.
     #[error("the server reset the stream (HTTP/2 error {0})")]
     Reset(u32),
-    /// The server closed the connection (`GOAWAY`) with this HTTP/2 error code and its text.
+    /// The server closed the connection (`GOAWAY`) with this HTTP/2 error code and its text, and does
+    /// not finish the call.
     #[error("the server closed the connection (HTTP/2 error {code}) {debug}")]
     GoAway {
-        /// The HTTP/2 error code; 0 is a graceful close.
+        /// The HTTP/2 error code; 0 for a graceful close that came before the server took the call.
         code: u32,
         /// The text the server sent with it.
         debug: String,
@@ -201,15 +202,17 @@ impl GrpcError {
     }
 
     /// Whether making the call again may work: a status for which [`Code::resubscribe`] holds,
-    /// and every connection fault (`GOAWAY`, a reset, a stream without a status, a closed or
-    /// failed connection). Not for an HTTP status, a protocol error or an unreadable message,
-    /// which would come again.
+    /// every connection fault (`GOAWAY`, a reset, a stream without a status, a closed or failed
+    /// connection), and HTTP 429, 502, 503 and 504. Not for another HTTP status, a protocol error or
+    /// an unreadable message, which would come again.
     #[must_use]
     pub const fn resubscribe(&self) -> bool {
         match self {
             GrpcError::Status { code, .. } => code.resubscribe(),
             GrpcError::Reset(_) | GrpcError::GoAway { .. } | GrpcError::NoStatus | GrpcError::Connection(_) => true,
-            GrpcError::Http(_) | GrpcError::Protocol(_) | GrpcError::BadMessage(_) => false,
+            // What gRPC maps to `UNAVAILABLE`: a proxy's answer while the service is away or busy.
+            GrpcError::Http(status) => matches!(*status, 429 | 502 | 503 | 504),
+            GrpcError::Protocol(_) | GrpcError::BadMessage(_) => false,
         }
     }
 }

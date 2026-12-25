@@ -2,7 +2,8 @@
 //! `connect()` from the runtime's `cloudflare:sockets` module, drives a [`Conn`] over it and hands
 //! back the call's messages one at a time. A Worker's socket cannot offer ALPN; the client starts
 //! with the HTTP/2 preface, which Dwellir's server takes. Nothing here reads the clock, which a
-//! Worker does not have for Rust's `std::time`. One call per socket.
+//! Worker does not have for Rust's `std::time`; opening is timed with the runtime's `setTimeout`. One
+//! call per socket.
 //!
 //! Only a Worker has `cloudflare:sockets`: a wasm module built with this feature fails to load
 //! anywhere else, so a browser build leaves the feature off.
@@ -25,7 +26,7 @@ use std::pin::Pin;
 use std::rc::Rc;
 use std::task::{Poll, Waker};
 
-use js_sys::{Object, Promise, Reflect, Uint8Array};
+use js_sys::{Array, Function, Object, Promise, Reflect, Uint8Array};
 use wasm_bindgen::prelude::wasm_bindgen;
 use wasm_bindgen::{JsCast, JsValue};
 use wasm_bindgen_futures::JsFuture;
@@ -40,10 +41,22 @@ extern "C" {
     fn connect(address: &JsValue, options: &JsValue) -> Result<Socket, JsValue>;
 }
 
+/// How long [`Stream::open`] waits for the connection, the TLS handshake and the call to go out,
+/// milliseconds.
+pub const OPEN_TIMEOUT_MS: i32 = 30_000;
+
 #[wasm_bindgen]
 extern "C" {
+    /// Calls `callback(reason)` after `ms`.
+    #[wasm_bindgen(catch, js_name = setTimeout)]
+    fn set_timeout(callback: &Function, ms: i32, reason: &str) -> Result<JsValue, JsValue>;
+
+    #[wasm_bindgen(js_name = clearTimeout)]
+    fn clear_timeout(id: &JsValue);
+
     /// The socket `connect()` returns.
     #[wasm_bindgen(extends = Object)]
+    #[derive(Clone)]
     type Socket;
 
     #[wasm_bindgen(method, getter, catch)]
@@ -120,9 +133,21 @@ impl std::fmt::Debug for Stream {
     }
 }
 
+/// Closes its socket unless told it was opened, so dropping an [`Stream::open`] part way leaves no
+/// connection behind.
+struct Opening(Option<Socket>);
+
+impl Drop for Opening {
+    fn drop(&mut self) {
+        if let Some(socket) = self.0.take() {
+            let _closing = socket.close();
+        }
+    }
+}
+
 impl Stream {
     /// Opens a TLS socket to the call's host and port, waits for the handshake and sends the
-    /// call.
+    /// call, all within [`OPEN_TIMEOUT_MS`]. The server has the call once this returns.
     pub async fn open(call: &Call) -> Result<Stream, GrpcError> {
         let address = Object::new();
         set(&address, "hostname", &JsValue::from_str(call.host()))?;
@@ -131,22 +156,16 @@ impl Stream {
         set(&options, "secureTransport", &JsValue::from_str("on"))?;
         set(&options, "allowHalfOpen", &JsValue::FALSE)?;
         let socket = connect(&address, &options).map_err(failed("connect"))?;
-        let stream = async {
-            JsFuture::from(socket.opened().map_err(failed("connect"))?).await.map_err(failed("connect"))?;
-            let reader: ReadableStreamDefaultReader =
-                socket.readable().map_err(failed("read"))?.get_reader().unchecked_into();
-            let writer = socket.writable().map_err(failed("write"))?.get_writer().map_err(failed("write"))?;
-            Ok::<_, GrpcError>((reader, writer))
-        }
-        .await;
-        let (reader, writer) = match stream {
-            Ok(halves) => halves,
-            Err(error) => {
-                let _closing = socket.close();
-                return Err(error);
-            }
-        };
-        let conn = Conn::new(call);
+        let mut opening = Opening(Some(socket.clone()));
+        let timer = Timer::start(OPEN_TIMEOUT_MS);
+        timer.first(socket.opened().map_err(failed("connect"))?).await.map_err(failed("connect"))?;
+        let reader: ReadableStreamDefaultReader =
+            socket.readable().map_err(failed("read"))?.get_reader().unchecked_into();
+        let writer = socket.writable().map_err(failed("write"))?.get_writer().map_err(failed("write"))?;
+        let mut conn = Conn::new(call);
+        let bytes = Uint8Array::from(conn.output().as_slice());
+        timer.first(writer.write_with_chunk(&bytes)).await.map_err(failed("write"))?;
+        opening.0 = None;
         Ok(Stream {
             socket,
             reader,
@@ -172,6 +191,9 @@ impl Stream {
     /// loses nothing.
     pub async fn next(&mut self) -> Result<Option<Vec<u8>>, GrpcError> {
         loop {
+            if self.stop.is_stopped() {
+                return Ok(self.stopped());
+            }
             match self.events.pop_front() {
                 Some(Event::Message(message)) => return Ok(Some(message)),
                 Some(Event::End(result)) => {
@@ -242,7 +264,9 @@ impl Stream {
         }
     }
 
+    /// Over for good: what was read and not yet handed out is dropped.
     fn stopped(&mut self) -> Option<Vec<u8>> {
+        self.events.clear();
         self.finish();
         None
     }
@@ -256,6 +280,33 @@ impl Stream {
 impl Drop for Stream {
     fn drop(&mut self) {
         self.finish();
+    }
+}
+
+/// A `setTimeout` that rejects its promise once the time is up, cleared when dropped.
+struct Timer {
+    id: Option<JsValue>,
+    late: Promise,
+}
+
+impl Timer {
+    fn start(ms: i32) -> Timer {
+        let mut id = None;
+        let late = Promise::new(&mut |_, reject| id = set_timeout(&reject, ms, "no answer in time").ok());
+        Timer { id, late }
+    }
+
+    /// `promise`'s value, or the timer's error if that comes first.
+    async fn first(&self, promise: Promise) -> Result<JsValue, JsValue> {
+        JsFuture::from(Promise::race(&Array::of2(&promise, &self.late))).await
+    }
+}
+
+impl Drop for Timer {
+    fn drop(&mut self) {
+        if let Some(id) = &self.id {
+            clear_timeout(id);
+        }
     }
 }
 

@@ -10,8 +10,10 @@ use crate::utils::hex;
 impl Token {
     /// A typed value read into this kind: decimal for integers, `0x` hex for
     /// addresses and bytes, `true` or `false`, and `[a, b]` or `(a, b)` for
-    /// the containers. `name` is what a refusal calls the field.
+    /// the containers. Spaces around a value are left out, but for a `string` given
+    /// alone, which is kept as typed. `name` is what a refusal calls the field.
     pub fn parse(kind: &Kind, name: &str, text: &str) -> Result<Token, AbiError> {
+        let typed = text;
         let text = text.trim();
         let refused = || AbiError::Value { name: name.to_owned(), wants: kind.wants(), got: text.to_owned() };
         Ok(match kind {
@@ -30,7 +32,7 @@ impl Token {
                 let magnitude = U256::from_decimal(digits).map_err(|_| refused())?;
                 // One bit is the sign: a magnitude below 2^(bits-1), or exactly
                 // that when it is negative.
-                let room = u32::from(*bits) - 1;
+                let room = u32::from(*bits).checked_sub(1).filter(|room| *room < 256).ok_or_else(refused)?;
                 let edge = magnitude.bits() == room + 1 && magnitude == power_of_two(room);
                 if magnitude.bits() > room && !(negative && edge) {
                     return Err(refused());
@@ -46,7 +48,7 @@ impl Token {
                 "false" => Token::Bool(false),
                 _ => return Err(refused()),
             },
-            Kind::String => Token::String(text.to_owned()),
+            Kind::String => Token::String(typed.to_owned()),
             Kind::Bytes => Token::Bytes(hex_of(text).ok_or_else(refused)?),
             Kind::Fixed(size) => Token::Fixed(hex_of(text).filter(|bytes| bytes.len() == *size).ok_or_else(refused)?),
             Kind::Array(inner) | Kind::Sized(inner, _) => {
@@ -60,7 +62,7 @@ impl Token {
                 {
                     return Err(refused());
                 }
-                Token::Array(items.iter().map(|item| Token::parse(inner, name, item)).collect::<Result<_, _>>()?)
+                Token::Array(items.iter().map(|item| Token::parse(inner, name, item.trim())).collect::<Result<_, _>>()?)
             }
             Kind::Tuple(params) => {
                 let inside = text.strip_prefix('(').and_then(|rest| rest.strip_suffix(')')).ok_or_else(refused)?;
@@ -72,7 +74,9 @@ impl Token {
                     params
                         .iter()
                         .zip(items)
-                        .map(|(param, item)| Token::parse(&param.kind, param.name.as_deref().unwrap_or(name), item))
+                        .map(|(param, item)| {
+                            Token::parse(&param.kind, param.name.as_deref().unwrap_or(name), item.trim())
+                        })
                         .collect::<Result<_, _>>()?,
                 )
             }

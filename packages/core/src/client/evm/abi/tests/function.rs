@@ -25,7 +25,12 @@ fn selectors_and_topics_are_computed_from_any_spelling() {
     assert_eq!(transfer.signature(), "transfer(address,uint256)");
     assert_eq!(transfer.name, "transfer");
     assert_eq!(transfer.outputs.len(), 1);
-    assert!(selector("transfer(address,uint256").is_err());
+    let line = Function::parse("function transfer(address to, uint256 amount) external onlyOwner returns (bool);");
+    assert_eq!(line, Ok(transfer), "a line of Solidity as it stands");
+    for bad in ["transfer(address,uint256", "transfer(address,uint256)garbage(((", "f() returns (bool) more"] {
+        assert!(selector(bad).is_err(), "{bad}");
+    }
+    assert!(event_topic("Paused(address account) x(").is_err());
     assert!(selector("(address)").is_err(), "a function has a name");
 }
 

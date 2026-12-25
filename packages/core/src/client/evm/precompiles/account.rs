@@ -56,7 +56,7 @@ pub struct SpotBalance {
     pub total: u64,
     /// What open orders hold of it.
     pub hold: u64,
-    /// `entryNtl`: entry notional, USDC at 1e6.
+    /// `entryNtl`: entry notional, USDC at 1e8, where a [`Position`]'s is at 1e6.
     pub entry_ntl: u64,
 }
 

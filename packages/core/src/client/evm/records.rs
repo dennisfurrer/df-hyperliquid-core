@@ -149,7 +149,8 @@ impl Transaction {
     }
 }
 
-/// What `eth_getBlockByNumber` answers.
+/// What `eth_getBlockByNumber` answers. A node that answers `pending` with a block not yet made has no
+/// hash or producer for it: both read as zero. HyperEVM's node answers `null` for the whole block.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "camelCase")]
 #[non_exhaustive]
@@ -157,7 +158,8 @@ pub struct Block {
     /// The block number.
     #[serde(deserialize_with = "quantity")]
     pub number: u64,
-    /// The block hash.
+    /// The block hash; zero while pending.
+    #[serde(deserialize_with = "or_zero")]
     pub hash: B256,
     /// The hash of the block before it (`parentHash`).
     pub parent_hash: B256,
@@ -173,7 +175,8 @@ pub struct Block {
     #[serde(default)]
     /// The base fee in wei per unit of gas (`baseFeePerGas`); `None` before EIP-1559.
     pub base_fee_per_gas: Option<U256>,
-    /// The address that produced the block.
+    /// The address that produced the block; zero while pending.
+    #[serde(deserialize_with = "or_zero")]
     pub miner: Address,
     /// Its transactions, as hashes or whole records.
     pub transactions: BlockTransactions,
@@ -245,6 +248,11 @@ impl FeeHistory {
     pub fn next_base_fee(&self) -> Option<U256> {
         self.base_fee_per_gas.last().copied()
     }
+}
+
+/// A value the node leaves `null`, as zero.
+fn or_zero<'de, D: Deserializer<'de>, T: Default + Deserialize<'de>>(deserializer: D) -> Result<T, D::Error> {
+    Ok(Option::<T>::deserialize(deserializer)?.unwrap_or_default())
 }
 
 /// A quantity that fits a `u64`: block numbers, nonces, gas.

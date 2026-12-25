@@ -26,6 +26,7 @@ use tokio_rustls::TlsConnector;
 use tokio_rustls::client::TlsStream;
 use tokio_rustls::rustls::{self, RootCertStore, pki_types::ServerName};
 
+use crate::client::native::TIMEOUT;
 use crate::grpc::{Call, Conn, Event, GrpcError, Message};
 
 /// How much is read from the socket at a time.
@@ -37,6 +38,8 @@ pub struct Stream {
     conn: Conn,
     /// Bytes taken from the [`Conn`] and not yet written.
     out: Vec<u8>,
+    /// Whether bytes given to TLS may not have reached the socket.
+    unflushed: bool,
     events: VecDeque<Event>,
     buf: Vec<u8>,
     done: bool,
@@ -54,12 +57,49 @@ impl Stream {
     pub async fn open(call: &Call) -> Result<Stream, GrpcError> {
         let name = ServerName::try_from(call.host().to_owned())
             .map_err(|error| GrpcError::Connection(format!("host {}: {error}", call.host())))?;
-        let tcp = TcpStream::connect((call.host(), call.port())).await.map_err(failed("connect"))?;
-        tcp.set_nodelay(true).map_err(failed("connect"))?;
-        let tls = TlsConnector::from(tls_config()?).connect(name, tcp).await.map_err(failed("TLS"))?;
-        let mut conn = Conn::new(call);
-        let out = conn.output();
-        Ok(Stream { tls, conn, out, events: VecDeque::new(), buf: vec![0; READ_SIZE], done: false })
+        let connector = TlsConnector::from(tls_config()?);
+        let opening = async {
+            let tcp = TcpStream::connect((call.host(), call.port())).await.map_err(failed("connect"))?;
+            tcp.set_nodelay(true).map_err(failed("connect"))?;
+            let tls = connector.connect(name, tcp).await.map_err(failed("TLS"))?;
+            let mut stream = Stream {
+                tls,
+                conn: Conn::new(call),
+                out: Vec::new(),
+                unflushed: false,
+                events: VecDeque::new(),
+                buf: vec![0; READ_SIZE],
+                done: false,
+            };
+            stream.write_out().await?;
+            Ok(stream)
+        };
+        tokio::time::timeout(TIMEOUT, opening)
+            .await
+            .unwrap_or_else(|_| Err(GrpcError::Connection("connect: no answer in time".to_owned())))
+    }
+
+    /// Writes what the [`Conn`] has to send and flushes it. Dropped part way, the next call carries on.
+    async fn write_out(&mut self) -> Result<(), GrpcError> {
+        loop {
+            if self.conn.has_output() {
+                self.out.extend_from_slice(&self.conn.output());
+            }
+            if !self.out.is_empty() {
+                self.unflushed = true;
+                let written = self.tls.write(&self.out).await.map_err(|error| self.fail("write", &error))?;
+                if written == 0 {
+                    return Err(self.closed());
+                }
+                self.out.drain(..written.min(self.out.len()));
+                continue;
+            }
+            if self.unflushed {
+                self.tls.flush().await.map_err(|error| self.fail("write", &error))?;
+                self.unflushed = false;
+            }
+            return Ok(());
+        }
     }
 
     /// The next message's protobuf bytes. `Ok(None)` once the call has ended cleanly; an `Err`
@@ -81,20 +121,7 @@ impl Stream {
             if self.done {
                 return Ok(None);
             }
-            if self.conn.has_output() {
-                self.out.extend_from_slice(&self.conn.output());
-            }
-            if !self.out.is_empty() {
-                let written = self.tls.write(&self.out).await.map_err(|error| self.fail("write", &error))?;
-                if written == 0 {
-                    return Err(self.closed());
-                }
-                self.out.drain(..written.min(self.out.len()));
-                if self.out.is_empty() {
-                    self.tls.flush().await.map_err(|error| self.fail("write", &error))?;
-                }
-                continue;
-            }
+            self.write_out().await?;
             let read = self.tls.read(&mut self.buf).await.map_err(|error| self.fail("read", &error))?;
             let Some(bytes) = self.buf.get(..read).filter(|bytes| !bytes.is_empty()) else {
                 return Err(self.closed());

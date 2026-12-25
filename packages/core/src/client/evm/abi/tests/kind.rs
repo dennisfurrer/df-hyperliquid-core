@@ -15,9 +15,22 @@ fn types_read_in_every_spelling_and_write_canonically() {
     assert!(Kind::parse("(uint8,string)").unwrap().is_dynamic());
     assert!(Kind::parse("string[2]").unwrap().is_dynamic());
     assert!(!Kind::parse("(uint8,bytes32)[3]").unwrap().is_dynamic());
-    for bad in
-        ["uint7", "uint264", "int0", "bytes0", "bytes33", "foo", "uint8[x]", "(uint8", "address payable extra name"]
-    {
+    for bad in [
+        "uint7",
+        "uint264",
+        "int0",
+        "bytes0",
+        "bytes33",
+        "foo",
+        "uint8[x]",
+        "(uint8",
+        "address payable extra name",
+        "uint+8",
+        "uint008",
+        "bytes+4",
+        "uint8[+2]",
+        "uint8[02]",
+    ] {
         assert!(params(bad).is_err(), "{bad} is not a type");
     }
     assert!(params(&format!("{}uint8{}", "(".repeat(100), ")".repeat(100))).is_err(), "nesting is bounded");

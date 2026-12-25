@@ -105,6 +105,13 @@ fn a_block_reads_its_header_and_its_transactions_as_hashes_or_whole() {
     let raw: Vec<&str> = said["transactions"].as_array().unwrap().iter().map(fixtures::text).collect();
     assert_eq!(hashes.iter().map(B256::to_hex).collect::<Vec<_>>(), raw);
 
+    let mut pending = said.clone();
+    pending["hash"] = Value::Null;
+    pending["miner"] = Value::Null;
+    let answer = serde_json::json!({"jsonrpc": "2.0", "id": 1, "result": pending}).to_string();
+    let block = eth::block(BlockTag::Pending, false).answer(&answer).unwrap().unwrap();
+    assert_eq!((block.hash, block.miner), (B256::ZERO, Address::ZERO), "a block not yet made has neither");
+
     let mut whole = said;
     whole["transactions"] = Value::Array(vec![result(&fixtures::answer("eth_getTransactionByHash", 0))]);
     let answer = serde_json::json!({"jsonrpc": "2.0", "id": 1, "result": whole}).to_string();

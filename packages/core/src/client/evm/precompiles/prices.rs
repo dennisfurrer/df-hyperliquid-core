@@ -5,7 +5,10 @@ use crate::client::evm::precompiles::fields::{Fields, bare, tokens};
 use crate::client::evm::precompiles::read::{Arg, Read, read};
 use crate::utils::Dec;
 
-/// `0x806`: a perp's mark price, in `10^-(6 - szDecimals)` ([`perp_price`]).
+/// `0x806`: the mark price of a perp on the main dex, in `10^-(6 - szDecimals)` ([`perp_price`]). A
+/// HIP-3 perp's id is refused, here, by [`oracle_px`] and by
+/// [`perp_asset_info`](crate::client::evm::precompiles::assets::perp_asset_info), on mainnet as of
+/// 2026-12-24; [`bbo`] takes one.
 #[must_use]
 pub fn mark_px(index: u32) -> Read<u64> {
     read(0x806, &[Arg::Uint(u64::from(index))], |answer| bare(0x806, answer))

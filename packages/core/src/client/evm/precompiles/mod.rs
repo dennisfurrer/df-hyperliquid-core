@@ -11,7 +11,8 @@
 //!   ([`perp_price`]), a spot pair's `spotPx` and `bbo` in
 //!   `10^-(8 - szDecimals)` of its base token ([`spot_price`]);
 //! - a position's `szi` is in the perp's size decimals;
-//! - USDC amounts (`entryNtl`, `equity`, `withdrawable`, margins) are 1e6;
+//! - USDC amounts (a position's `entryNtl`, `equity`, `withdrawable`, margins) are 1e6, but a spot
+//!   balance's `entryNtl` is 1e8;
 //! - token balances are in the token's `weiDecimals`, HYPE staking in 1e8;
 //! - an outcome's `settledValue` is 1e8 for 1.0.
 //!

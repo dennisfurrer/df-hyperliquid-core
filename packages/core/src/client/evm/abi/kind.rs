@@ -72,7 +72,7 @@ impl Kind {
         }
         match self {
             Kind::Sized(inner, count) => inner.head().saturating_mul(*count),
-            Kind::Tuple(params) => params.iter().map(|param| param.kind.head()).sum(),
+            Kind::Tuple(params) => params.iter().fold(0, |sum: usize, param| sum.saturating_add(param.kind.head())),
             _ => WORD,
         }
     }
@@ -193,7 +193,7 @@ fn kind_of(text: &str, depth: usize) -> Option<Kind> {
         let count = &text[open + 1..text.len() - 1];
         return Some(match count.is_empty() {
             true => Kind::Array(Box::new(inner)),
-            false => Kind::Sized(Box::new(inner), count.parse().ok().filter(|count| *count <= LONGEST)?),
+            false => Kind::Sized(Box::new(inner), number(count).filter(|count| *count <= LONGEST)?),
         });
     }
     if let Some(inside) = text.strip_prefix('(').and_then(|rest| rest.strip_suffix(')')) {
@@ -202,7 +202,9 @@ fn kind_of(text: &str, depth: usize) -> Option<Kind> {
     let bits = |digits: &str| -> Option<u16> {
         match digits.is_empty() {
             true => Some(256),
-            false => digits.parse().ok().filter(|bits| *bits > 0 && *bits <= 256 && bits % 8 == 0),
+            false => number(digits)
+                .and_then(|bits| u16::try_from(bits).ok())
+                .filter(|bits| *bits > 0 && *bits <= 256 && bits % 8 == 0),
         }
     };
     Some(match text {
@@ -213,11 +215,17 @@ fn kind_of(text: &str, depth: usize) -> Option<Kind> {
         _ if text.starts_with("uint") => Kind::Uint(bits(&text[4..])?),
         _ if text.starts_with("int") => Kind::Int(bits(&text[3..])?),
         _ if text.starts_with("bytes") => {
-            let size: usize = text[5..].parse().ok()?;
+            let size = number(&text[5..])?;
             (1..=32).contains(&size).then_some(Kind::Fixed(size))?
         }
         _ => return None,
     })
+}
+
+/// A size or length in a type: digits alone, no sign and no leading zero.
+fn number(digits: &str) -> Option<usize> {
+    let plain = digits.bytes().all(|byte| byte.is_ascii_digit()) && (digits == "0" || !digits.starts_with('0'));
+    if plain { digits.parse().ok() } else { None }
 }
 
 /// Splits at the commas that are not inside brackets or parentheses.

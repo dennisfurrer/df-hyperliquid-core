@@ -6,8 +6,9 @@
 //! - **HTTP/2** (RFC 9113): one stream, id 1. The connection preface, the settings (push off,
 //!   a large window and frame size), the request's headers and its one message go out at once.
 //!   The server's settings are acknowledged, its pings answered, and the receive windows topped
-//!   up as data is read. A reset (`RST_STREAM`) or `GOAWAY` ends the call. The server's own flow
-//!   control is never reached: the request is one small message.
+//!   up as data is read. A reset (`RST_STREAM`) ends the call, and so does a `GOAWAY`, but for a
+//!   graceful one, after which the server still finishes the call. The request waits for the room the
+//!   server's own flow control leaves it.
 //! - **HPACK**: requests are written with literal fields; answers are read in full.
 //! - **gRPC** (the `application/grpc` protocol over HTTP/2): each message is one byte (compressed
 //!   or not; compression is never asked for), a four-byte length and the protobuf bytes. The
@@ -34,6 +35,10 @@ const INITIAL_WINDOW: u32 = 65_535;
 const TOP_UP: u32 = 16 << 20;
 /// The call's stream.
 const STREAM: u32 = 1;
+/// The largest frame a server takes before its settings say otherwise (RFC 9113, 6.5.2).
+const SEND_FRAME: usize = 16_384;
+/// The largest header block gathered; a longer one ends the call.
+const MAX_BLOCK: usize = 64 << 10;
 /// The client's connection preface (RFC 9113, 3.4).
 const PREFACE: &[u8] = b"PRI * HTTP/2.0\r\n\r\nSM\r\n\r\n";
 
@@ -77,6 +82,12 @@ pub struct Conn {
     hpack: Decoder,
     message: Vec<u8>,
     unacked: u32,
+    /// The rest of the request message, waiting for the server's windows.
+    request: Vec<u8>,
+    /// What the server lets this client send now: on the connection, and on the stream.
+    connection_window: i64,
+    stream_window: i64,
+    initial_window: u32,
     ended: bool,
 }
 
@@ -95,6 +106,10 @@ impl Conn {
             hpack: Decoder::new(),
             message: Vec::new(),
             unacked: 0,
+            request: Vec::new(),
+            connection_window: i64::from(INITIAL_WINDOW),
+            stream_window: i64::from(INITIAL_WINDOW),
+            initial_window: INITIAL_WINDOW,
             ended: false,
         };
         conn.out.extend_from_slice(PREFACE);
@@ -115,13 +130,39 @@ impl Conn {
         for (name, value) in call.metadata() {
             new_name(&mut block, name.to_ascii_lowercase().as_bytes(), value.as_bytes());
         }
-        conn.frame(HEADERS, END_HEADERS, STREAM, &block);
+        let mut kind = HEADERS;
+        let mut left = block.as_slice();
+        while left.len() > SEND_FRAME {
+            let (first, rest) = left.split_at(SEND_FRAME);
+            conn.frame(kind, 0, STREAM, first);
+            (kind, left) = (CONTINUATION, rest);
+        }
+        conn.frame(kind, END_HEADERS, STREAM, left);
         let mut body = Vec::with_capacity(5 + request.len());
         body.push(0);
         body.extend_from_slice(&u32::try_from(request.len()).unwrap_or(u32::MAX).to_be_bytes());
         body.extend_from_slice(request);
-        conn.frame(DATA, END_STREAM, STREAM, &body);
+        conn.request = body;
+        conn.send_request();
         conn
+    }
+
+    /// As much of the request message as the server's windows take now, the last frame ending the stream.
+    fn send_request(&mut self) {
+        while !self.request.is_empty() {
+            let window = usize::try_from(self.connection_window.min(self.stream_window)).unwrap_or(0);
+            let take = self.request.len().min(window).min(SEND_FRAME);
+            if take == 0 {
+                return;
+            }
+            let rest = self.request.split_off(take);
+            let chunk = std::mem::replace(&mut self.request, rest);
+            let flags = if self.request.is_empty() { END_STREAM } else { 0 };
+            let sent = i64::try_from(take).unwrap_or(i64::MAX);
+            self.connection_window = self.connection_window.saturating_sub(sent);
+            self.stream_window = self.stream_window.saturating_sub(sent);
+            self.frame(DATA, flags, STREAM, &chunk);
+        }
     }
 
     fn frame(&mut self, kind: u8, flags: u8, stream: u32, payload: &[u8]) {
@@ -190,10 +231,31 @@ impl Conn {
 
     fn on_frame(&mut self, kind: u8, flags: u8, stream: u32, payload: &[u8], events: &mut Vec<Event>) {
         match kind {
-            SETTINGS if flags & ACK == 0 => self.frame(SETTINGS, ACK, 0, &[]),
+            SETTINGS if flags & ACK == 0 => {
+                for setting in payload.chunks_exact(6) {
+                    if setting[..2] == [0, 4]
+                        && let Some(window) = word(setting, 2)
+                    {
+                        self.stream_window += i64::from(window) - i64::from(self.initial_window);
+                        self.initial_window = window;
+                    }
+                }
+                self.frame(SETTINGS, ACK, 0, &[]);
+                self.send_request();
+            }
+            WINDOW_UPDATE if stream == 0 || stream == STREAM => {
+                let more = i64::from(word(payload, 0).unwrap_or(0) & 0x7fff_ffff);
+                let window = if stream == 0 { &mut self.connection_window } else { &mut self.stream_window };
+                *window = window.saturating_add(more);
+                self.send_request();
+            }
             PING if flags & ACK == 0 => self.frame(PING, ACK, 0, payload),
             GOAWAY => {
+                let last = word(payload, 0).unwrap_or(0) & 0x7fff_ffff;
                 let code = word(payload, 4).unwrap_or(0);
+                if code == 0 && last >= STREAM {
+                    return; // A graceful close: the server still finishes this stream (RFC 9113, 6.8).
+                }
                 let debug = String::from_utf8_lossy(payload.get(8..).unwrap_or_default()).trim_end().to_owned();
                 self.end(events, Err(GrpcError::GoAway { code, debug }));
             }
@@ -217,6 +279,9 @@ impl Conn {
                 }
             }
             CONTINUATION if stream == STREAM => {
+                if self.block.len() + payload.len() > MAX_BLOCK {
+                    return self.end(events, Err(GrpcError::Protocol("headers too long".to_owned())));
+                }
                 self.block.extend_from_slice(payload);
                 if flags & END_HEADERS != 0 {
                     self.on_block(events);
@@ -278,14 +343,23 @@ impl Conn {
         };
         let get = |name: &str| fields.iter().find(|(key, _)| key == name).map(|(_, value)| value.as_str());
         if !self.answered {
+            if !self.block_ends && get(":status").is_some_and(|status| status.len() == 3 && status.starts_with('1')) {
+                return; // An interim answer; the final one follows (RFC 9113, 8.1).
+            }
             self.answered = true;
-            if let Some(status) = get(":status").filter(|status| *status != "200") {
+            // The HTTP status says how the call ended only when there is no gRPC one.
+            if get("grpc-status").is_none()
+                && let Some(status) = get(":status").filter(|status| *status != "200")
+            {
                 let status = status.parse().unwrap_or(0);
                 return self.end(events, Err(GrpcError::Http(status)));
             }
         }
         if let Some(status) = get("grpc-status") {
             let why = match status.trim().parse::<u32>().ok().map(Code::from_u32) {
+                Some(None) if !self.message.is_empty() => {
+                    Err(GrpcError::Protocol("the stream ended inside a message".to_owned()))
+                }
                 Some(None) => Ok(()),
                 Some(Some(code)) => {
                     Err(GrpcError::Status { code, message: unescape(get("grpc-message").unwrap_or("")) })

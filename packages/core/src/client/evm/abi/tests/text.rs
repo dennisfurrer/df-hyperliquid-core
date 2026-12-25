@@ -19,6 +19,10 @@ fn typed_text_is_range_checked_and_shown_back() {
     assert_eq!(int256.as_i128(), None, "past what an i128 holds");
     assert_eq!(Token::uint(u64::MAX).as_u64(), Some(u64::MAX));
     assert_eq!(Token::uint(u64::MAX).as_u32(), None);
+    let text = |text: &str| Token::String(text.to_owned());
+    assert_eq!(Token::parse(&Kind::String, "memo", " hi ").unwrap(), text(" hi "), "a string is kept as typed");
+    let list = Kind::Array(Box::new(Kind::String));
+    assert_eq!(Token::parse(&list, "memos", "[a, b]").unwrap(), Token::Array(vec![text("a"), text("b")]));
     let error = Token::parse(&Kind::Uint(64), "limitPx", "1.5").unwrap_err();
     assert_eq!(error.to_string(), "limitPx must be a whole number that fits uint64, and `1.5` is not");
 }

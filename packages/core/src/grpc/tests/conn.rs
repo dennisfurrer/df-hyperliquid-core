@@ -181,12 +181,21 @@ fn every_other_end_says_why() {
     };
     assert_eq!(end(frame(RST_STREAM, 0, 1, &8u32.to_be_bytes())), [Event::End(Err(GrpcError::Reset(8)))]);
     assert_eq!(
-        end(frame(GOAWAY, 0, 0, &[0, 0, 0, 1, 0, 0, 0, 0, b'b', b'y', b'e'])),
-        [Event::End(Err(GrpcError::GoAway { code: 0, debug: "bye".to_owned() }))]
+        end(frame(GOAWAY, 0, 0, &[0, 0, 0, 0, 0, 0, 0, 0, b'b', b'y', b'e'])),
+        [Event::End(Err(GrpcError::GoAway { code: 0, debug: "bye".to_owned() }))],
+        "a server closing without having taken the call"
     );
     let mut not_found = vec![0x8d]; // :status 404
-    not_found.extend(trailers("12", None));
     assert_eq!(end(frame(HEADERS, END_HEADERS | END_STREAM, 1, &not_found)), [Event::End(Err(GrpcError::Http(404)))]);
+    let again = [429, 502, 503, 504, 404, 500].map(|status| GrpcError::Http(status).resubscribe());
+    assert_eq!(again, [true, true, true, true, false, false], "a proxy's answer while the service is away");
+    not_found.extend(trailers("12", Some("no such method")));
+    let unimplemented = GrpcError::Status { code: Code::Unimplemented, message: "no such method".to_owned() };
+    assert_eq!(
+        end(frame(HEADERS, END_HEADERS | END_STREAM, 1, &not_found)),
+        [Event::End(Err(unimplemented))],
+        "a gRPC status says more than the HTTP one it came with"
+    );
     assert_eq!(end(frame(HEADERS, END_HEADERS | END_STREAM, 1, &[0x88])), [Event::End(Err(GrpcError::NoStatus))]);
     let mut data_end = frame(HEADERS, END_HEADERS, 1, &answer_headers());
     data_end.extend(frame(DATA, END_STREAM, 1, &message(b"last")));
@@ -208,6 +217,81 @@ fn every_other_end_says_why() {
         end(frame(HEADERS, END_HEADERS, 1, &[0x80 | 70])).as_slice(),
         [Event::End(Err(GrpcError::Protocol(_)))]
     ));
+}
+
+/// RFC 9113, 6.8: a server going away finishes the streams up to the last one it names.
+#[test]
+fn a_server_going_away_finishes_the_call_it_has_taken() {
+    let mut conn = Conn::new(&call());
+    let mut wire = frame(HEADERS, END_HEADERS, 1, &answer_headers());
+    wire.extend(frame(DATA, 0, 1, &message(b"before")));
+    wire.extend(frame(GOAWAY, 0, 0, &[0x7f, 0xff, 0xff, 0xff, 0, 0, 0, 0]));
+    wire.extend(frame(GOAWAY, 0, 0, &[0, 0, 0, 1, 0, 0, 0, 0]));
+    wire.extend(frame(DATA, 0, 1, &message(b"after")));
+    wire.extend(frame(HEADERS, END_HEADERS | END_STREAM, 1, &trailers("0", None)));
+    assert_eq!(
+        conn.feed(&wire),
+        [Event::Message(b"before".to_vec()), Event::Message(b"after".to_vec()), Event::End(Ok(()))]
+    );
+}
+
+#[test]
+fn an_interim_answer_is_passed_over_and_a_message_cut_short_is_no_clean_end() {
+    let mut conn = Conn::new(&call());
+    let mut early = Vec::new();
+    new_name(&mut early, b":status", b"103");
+    assert!(conn.feed(&frame(HEADERS, END_HEADERS, 1, &early)).is_empty());
+    conn.feed(&frame(HEADERS, END_HEADERS, 1, &answer_headers()));
+    assert!(conn.feed(&frame(DATA, 0, 1, &message(b"half a message")[..9])).is_empty());
+    let end = conn.feed(&frame(HEADERS, END_HEADERS | END_STREAM, 1, &trailers("0", None)));
+    assert!(matches!(end.as_slice(), [Event::End(Err(GrpcError::Protocol(_)))]), "{end:?}");
+}
+
+/// A block gathered from many frames, and one whose few bytes name a large table entry over and over.
+#[test]
+fn a_header_block_too_long_to_hold_ends_the_call() {
+    let mut conn = Conn::new(&call());
+    let mut events = conn.feed(&frame(HEADERS, 0, 1, &answer_headers()));
+    for _ in 0..5 {
+        events.extend(conn.feed(&frame(CONTINUATION, 0, 1, &[0; 16_384])));
+    }
+    assert!(matches!(events.as_slice(), [Event::End(Err(GrpcError::Protocol(_)))]), "{events:?}");
+
+    let mut block = vec![0x40, 1, b'a', 0x7f, 0x81, 0x1e];
+    block.extend(vec![b'x'; 127 + 1 + (0x1e << 7)]);
+    block.extend(vec![0x80 | 62; 100]);
+    let events = Conn::new(&call()).feed(&frame(HEADERS, END_HEADERS, 1, &block));
+    assert!(matches!(events.as_slice(), [Event::End(Err(GrpcError::Protocol(_)))]), "{events:?}");
+}
+
+/// A server takes frames of 16384 bytes and 65535 bytes of data until it says otherwise.
+#[test]
+fn a_long_call_goes_out_in_frames_and_within_the_windows_the_server_gives() {
+    let request: Vec<u8> = (0..150_000u32).map(|at| at.to_le_bytes()[0]).collect();
+    let call = Call::new("example.test", 443, "/pkg.Service/Stream", request.clone())
+        .with_metadata("x-long", "v".repeat(20_000));
+    let mut conn = Conn::new(&call);
+    let first = frames(&conn.output()[PREFACE.len()..]);
+    assert!(first.iter().all(|(_, _, _, payload)| payload.len() <= 16_384));
+    let headers: Vec<(u8, u8)> =
+        first.iter().filter(|(kind, ..)| [HEADERS, CONTINUATION].contains(kind)).map(|one| (one.0, one.1)).collect();
+    assert_eq!(headers, [(HEADERS, 0), (CONTINUATION, END_HEADERS)]);
+    let mut sent = Vec::new();
+    let mut take = |out: Vec<(u8, u8, u32, Vec<u8>)>| {
+        let data: Vec<_> = out.into_iter().filter(|(kind, ..)| *kind == DATA).collect();
+        let last = data.last().is_some_and(|(_, flags, ..)| flags & END_STREAM != 0);
+        sent.extend(data.into_iter().flat_map(|(.., payload)| payload));
+        (sent.len(), last)
+    };
+    assert_eq!(take(first), (65_535, false), "the window every stream starts with");
+    let more = 100_000u32.to_be_bytes();
+    conn.feed(&frame(WINDOW_UPDATE, 0, 0, &more));
+    assert_eq!(take(frames(&conn.output())), (65_535, false), "the stream's own window is still used up");
+    conn.feed(&frame(SETTINGS, 0, 0, &[0, 4, 0, 1, 0, 0]));
+    assert_eq!(take(frames(&conn.output())), (65_536, false), "a larger first window counts from what was sent");
+    conn.feed(&frame(WINDOW_UPDATE, 0, 1, &more));
+    assert_eq!(take(frames(&conn.output())), (150_005, true));
+    assert_eq!(sent, message(&request));
 }
 
 #[test]

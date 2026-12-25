@@ -61,3 +61,32 @@ fn a_word_wider_than_its_type_is_refused_rather_than_read() {
     many[60] = 0xff;
     assert!(decode(&params("uint256[]").unwrap(), &many).is_err());
 }
+
+/// An encoder writes each value once. Offsets that all point at one value would read it as many times
+/// as there are offsets, so the reading is bounded by the data's size.
+#[test]
+fn offsets_that_share_a_value_are_not_followed_without_end() {
+    let shape = params("(bool success, bytes returnData)[]").unwrap();
+    let word = |value: usize| U256::from(u64::try_from(value).unwrap()).to_be_bytes();
+    let (offsets, bytes) = (1_000, 32_000);
+    let mut data = [word(WORD), word(offsets)].concat();
+    data.extend(std::iter::repeat_n(word(offsets * WORD), offsets).flatten());
+    data.extend([word(1), word(2 * WORD), word(bytes)].concat());
+    data.extend(vec![0xaa; bytes]);
+    assert!(matches!(decode(&shape, &data), Err(AbiError::Short(_))), "32 MB out of 64 KB");
+
+    let large = [Token::Bytes(vec![7; LONGEST + 1]), Token::Array(vec![Token::Bytes(vec![7; 1_000]); 1_100])];
+    let shape = params("bytes, bytes[]").unwrap();
+    assert_eq!(decode(&shape, &encode(&shape, &large).unwrap()).unwrap(), large, "what is encoded reads back");
+}
+
+/// A [`Kind`] made by hand may be none the ABI has.
+#[test]
+fn a_kind_of_no_width_the_abi_has_is_refused() {
+    for kind in [Kind::Fixed(33), Kind::Int(0), Kind::Int(264)] {
+        let shape = [Param { name: None, kind: kind.clone(), indexed: false }];
+        assert!(decode(&shape, &[0xff; 64]).is_err(), "{kind:?}");
+        assert!(encode(&shape, &[Token::int(1)]).is_err(), "{kind:?}");
+        assert!(Token::parse(&kind, "x", "1").is_err(), "{kind:?}");
+    }
+}

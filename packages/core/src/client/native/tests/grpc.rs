@@ -1,4 +1,4 @@
-//! The native gRPC stream: a refused connection, and, by hand with `DWELLIR_API_KEY` set, five
+//! The native gRPC stream: a refused connection, one that never answers, and, by hand with `DWELLIR_API_KEY` set, five
 //! seconds of BTC's book from Dwellir (`cargo test -p df-hyperliquid-core --features grpc --lib --
 //! --ignored dwellir_live --nocapture`). The key is read from the environment and never printed.
 
@@ -13,6 +13,15 @@ async fn a_refused_connection_is_a_connection_error_worth_retrying() {
     let error = Stream::open(&call).await.unwrap_err();
     assert!(matches!(error, GrpcError::Connection(_)), "{error}");
     assert!(error.resubscribe());
+}
+
+/// The clock is paused: it jumps to the timeout once nothing else is left to do.
+#[tokio::test(start_paused = true)]
+async fn a_server_that_never_answers_the_handshake_is_given_up_on() {
+    let silent = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let call = Call::new("127.0.0.1", silent.local_addr().unwrap().port(), "/pkg.Service/Method", Vec::new());
+    let error = Stream::open(&call).await.unwrap_err();
+    assert_eq!(error, GrpcError::Connection("connect: no answer in time".to_owned()));
 }
 
 #[tokio::test]

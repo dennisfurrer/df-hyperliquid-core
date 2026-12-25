@@ -8,7 +8,7 @@ use crate::utils::hex;
 use crate::utils::sign::keccak256;
 
 /// A function as Solidity or viem writes it: `transfer(address to, uint256
-/// amount) returns (bool)`, with or without `function` and its modifiers.
+/// amount) returns (bool)`, with or without `function`, its modifiers and the semicolon.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Function {
     /// The function name, such as `transfer`.
@@ -25,15 +25,18 @@ impl Function {
         let bad = || AbiError::Signature(text.trim().to_owned());
         let (name, inside, rest) = signature_parts(text, "function").ok_or_else(bad)?;
         let inputs = params(inside)?;
-        let outputs = match rest.find("returns") {
-            Some(at) => {
-                let after = rest[at + "returns".len()..].trim();
+        let (modifiers, outputs) = match rest.split_once("returns") {
+            Some((modifiers, after)) => {
+                let after = after.trim();
                 let inner = after.strip_prefix('(').and_then(|after| after.strip_suffix(')')).ok_or_else(bad)?;
-                params(inner)?
+                (modifiers, params(inner)?)
             }
-            None => Vec::new(),
+            None => (rest, Vec::new()),
         };
-        Ok(Function { name: name.to_owned(), inputs, outputs })
+        match modifiers.split_whitespace().all(is_name) {
+            true => Ok(Function { name: name.to_owned(), inputs, outputs }),
+            false => Err(bad()),
+        }
     }
 
     /// `name(t1,t2)`, what the selector hashes.
@@ -74,9 +77,10 @@ impl Function {
     }
 }
 
-/// `name`, what is inside its parentheses, and what follows them.
+/// `name`, what is inside its parentheses, and what follows them, a last semicolon left out.
 fn signature_parts<'a>(text: &'a str, keyword: &str) -> Option<(&'a str, &'a str, &'a str)> {
     let text = text.trim();
+    let text = text.strip_suffix(';').unwrap_or(text);
     let text = text.strip_prefix(keyword).filter(|rest| rest.starts_with(char::is_whitespace)).unwrap_or(text).trim();
     let open = text.find('(')?;
     let name = text[..open].trim();
@@ -107,8 +111,9 @@ pub fn selector(signature: &str) -> Result<[u8; 4], AbiError> {
 
 /// The first topic an event is logged under: `keccak256(name(t1,t2))`.
 pub fn event_topic(signature: &str) -> Result<B256, AbiError> {
-    let (name, inside, _) =
-        signature_parts(signature, "event").ok_or_else(|| AbiError::Signature(signature.trim().to_owned()))?;
+    let (name, inside, _) = signature_parts(signature, "event")
+        .filter(|(_, _, rest)| rest.split_whitespace().all(is_name))
+        .ok_or_else(|| AbiError::Signature(signature.trim().to_owned()))?;
     let canonical = format!("{name}{}", tuple_type(&params(inside)?));
     Ok(B256(keccak256(canonical.as_bytes())))
 }

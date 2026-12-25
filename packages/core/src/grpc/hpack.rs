@@ -10,6 +10,9 @@ use std::sync::OnceLock;
 /// never announces a larger one.
 const TABLE_SIZE: usize = 4096;
 
+/// The most a block's fields may come to, each counted as the table counts it: name, value and 32.
+const MAX_FIELDS: usize = 256 << 10;
+
 /// An integer with a `prefix`-bit prefix (RFC 7541, 5.1), the first byte's other bits `mask`.
 fn int(out: &mut Vec<u8>, prefix: u8, mask: u8, mut value: usize) {
     let max = (1usize << prefix) - 1;
@@ -404,10 +407,14 @@ fn huffman(bytes: &[u8]) -> Option<Vec<u8>> {
     (len < 8 && code == (1u32 << len) - 1).then_some(out)
 }
 
-/// The reading side of HPACK: the dynamic table, newest first, its size and its limit.
+/// A header field's name and value, as the octets sent.
+type Raw = (Vec<u8>, Vec<u8>);
+
+/// The reading side of HPACK: the dynamic table, newest first, its size and its limit. The table keeps
+/// octets, not text: a value need not be UTF-8, and its size is counted in what was sent.
 #[derive(Debug)]
 pub(super) struct Decoder {
-    table: VecDeque<(String, String)>,
+    table: VecDeque<Raw>,
     size: usize,
     max: usize,
 }
@@ -417,10 +424,10 @@ impl Decoder {
         Decoder { table: VecDeque::new(), size: 0, max: TABLE_SIZE }
     }
 
-    fn entry(&self, index: usize) -> Option<(String, String)> {
+    fn entry(&self, index: usize) -> Option<Raw> {
         match index {
             0 => None,
-            1..=61 => STATIC.get(index - 1).map(|(name, value)| ((*name).to_owned(), (*value).to_owned())),
+            1..=61 => STATIC.get(index - 1).map(|(name, value)| (name.as_bytes().to_vec(), value.as_bytes().to_vec())),
             _ => self.table.get(index - 62).cloned(),
         }
     }
@@ -432,16 +439,31 @@ impl Decoder {
         }
     }
 
-    fn insert(&mut self, name: String, value: String) {
+    fn insert(&mut self, name: Vec<u8>, value: Vec<u8>) {
         self.size += name.len() + value.len() + 32;
         self.table.push_front((name, value));
         self.evict();
     }
 
-    /// A whole header block's fields, in order; `None` when it does not read.
-    pub(super) fn decode(&mut self, mut block: &[u8]) -> Option<Vec<(String, String)>> {
-        let mut fields = Vec::new();
+    /// A whole header block's fields, in order; `None` when it does not read. What is not UTF-8 in one
+    /// is replaced.
+    pub(super) fn decode(&mut self, block: &[u8]) -> Option<Vec<(String, String)>> {
+        let text = |raw: Vec<u8>| {
+            String::from_utf8(raw).unwrap_or_else(|bad| String::from_utf8_lossy(bad.as_bytes()).into_owned())
+        };
+        Some(self.fields(block)?.into_iter().map(|(name, value)| (text(name), text(value))).collect())
+    }
+
+    fn fields(&mut self, mut block: &[u8]) -> Option<Vec<Raw>> {
+        let mut fields: Vec<Raw> = Vec::new();
+        let mut size = 0usize;
         while let Some(&first) = block.first() {
+            if let Some((name, value)) = fields.last() {
+                size += name.len() + value.len() + 32;
+                if size > MAX_FIELDS {
+                    return None;
+                }
+            }
             if first & 0x80 != 0 {
                 let index;
                 (index, block) = read_int(block, 7)?;
@@ -468,7 +490,7 @@ impl Decoder {
         Some(fields)
     }
 
-    fn read_literal<'a>(&self, block: &'a [u8], prefix: u8) -> Option<((String, String), &'a [u8])> {
+    fn read_literal<'a>(&self, block: &'a [u8], prefix: u8) -> Option<(Raw, &'a [u8])> {
         let (index, mut block) = read_int(block, prefix)?;
         let name = if index == 0 {
             let name;
@@ -491,7 +513,7 @@ fn read_int(block: &[u8], prefix: u8) -> Option<(usize, &[u8])> {
         loop {
             let byte = *block.get(at)?;
             at += 1;
-            value = value.checked_add(usize::from(byte & 0x7f).checked_shl(shift)?)?;
+            value = value.checked_add(usize::from(byte & 0x7f).checked_mul(1usize.checked_shl(shift)?)?)?;
             if byte & 0x80 == 0 {
                 break;
             }
@@ -504,12 +526,12 @@ fn read_int(block: &[u8], prefix: u8) -> Option<(usize, &[u8])> {
     Some((value, block.get(at..)?))
 }
 
-fn read_string(block: &[u8]) -> Option<(String, &[u8])> {
+fn read_string(block: &[u8]) -> Option<(Vec<u8>, &[u8])> {
     let coded = *block.first()? & 0x80 != 0;
     let (len, block) = read_int(block, 7)?;
     let raw = block.get(..len)?;
     let bytes = if coded { huffman(raw)? } else { raw.to_vec() };
-    Some((String::from_utf8(bytes).ok()?, block.get(len..)?))
+    Some((bytes, block.get(len..)?))
 }
 
 #[cfg(test)]
