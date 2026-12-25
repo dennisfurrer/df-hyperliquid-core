@@ -10,10 +10,11 @@
 //! let client = Client::reader(Native::new(), Network::Mainnet, clock);
 //! ```
 //!
-//! A [`Native`] future must be polled inside a tokio runtime. Nothing here
-//! retries or follows a redirect, so a signed body goes to one address once. [`keep_warm`] holds a client's connection open between orders, so
-//! the first one after a quiet spell skips DNS and the TLS handshake. With the `grpc` feature,
-//! [`grpc::Stream`] runs a gRPC call, such as one of Dwellir's market streams, over TLS.
+//! A [`Native`] future must be polled inside a tokio runtime. Nothing here retries or follows a
+//! redirect, so a signed body goes to one address once. [`keep_warm`] holds a client's connection
+//! open between orders, so the first one after a quiet spell skips DNS and the TLS handshake. With
+//! the `grpc` feature, [`grpc::Stream`] runs a gRPC call, such as one of Dwellir's market streams,
+//! over TLS.
 
 #[cfg(feature = "grpc")]
 pub mod grpc;
@@ -29,6 +30,10 @@ pub use socket::Feed;
 /// program says otherwise.
 pub const TIMEOUT: Duration = Duration::from_secs(30);
 
+/// How long a new connection may take, shared evenly between the addresses the name has, so that one
+/// that does not answer leaves time for the next.
+pub const CONNECT_TIMEOUT: Duration = Duration::from_secs(10);
+
 /// One HTTP client, cheap to clone: clones share their connections.
 #[derive(Debug, Clone)]
 pub struct Native {
@@ -42,13 +47,14 @@ impl Native {
         Native::with_timeout(TIMEOUT)
     }
 
-    /// A client whose every request gives up after `timeout`. A request that
-    /// times out comes back as [`TransportError::Unreachable`]: an action may
-    /// still have landed.
+    /// A client whose every request gives up after `timeout`, and on a new connection after
+    /// [`CONNECT_TIMEOUT`] if that is sooner. A request that times out comes back as
+    /// [`TransportError::Unreachable`]: an action may still have landed.
     #[must_use]
     pub fn with_timeout(timeout: Duration) -> Self {
         let client = reqwest::Client::builder()
             .timeout(timeout)
+            .connect_timeout(CONNECT_TIMEOUT.min(timeout))
             .redirect(reqwest::redirect::Policy::none())
             .retry(reqwest::retry::never())
             .build()
@@ -75,7 +81,7 @@ impl Default for Native {
 impl Http for Native {
     async fn send(&self, request: Request) -> Result<Response, TransportError> {
         request.refuse_if_offline()?;
-        let unreachable = |error: reqwest::Error| TransportError::Unreachable(error.without_url().to_string());
+        let unreachable = |error: reqwest::Error| TransportError::Unreachable(told(&error.without_url()));
         let mut outgoing = self.client.request(method(request.method), &request.url);
         for (name, value) in &request.headers {
             outgoing = outgoing.header(name, value);
@@ -93,6 +99,23 @@ impl Http for Native {
         let body = answer.bytes().await.map_err(unreachable)?.to_vec();
         Ok(Response { status, headers, body })
     }
+}
+
+/// An error with what caused it, and what caused that: reqwest's own text is only `error sending
+/// request`, whether the name did not resolve, nothing listened or the connection was cut.
+fn told(error: &(dyn std::error::Error + 'static)) -> String {
+    let mut text = error.to_string();
+    let mut cause = error.source();
+    while let Some(error) = cause {
+        let said = error.to_string();
+        // Some wrap their cause and say the same.
+        if !text.ends_with(&said) {
+            text.push_str(": ");
+            text.push_str(&said);
+        }
+        cause = error.source();
+    }
+    text
 }
 
 fn method(method: Method) -> reqwest::Method {

@@ -107,13 +107,16 @@ async fn a_redirect_is_an_answer_and_is_not_followed() {
     assert!(followed.try_recv().is_err(), "nothing went on");
 }
 
+/// What went wrong is in the text, down to the system's own words.
 #[tokio::test]
-async fn no_answer_is_unreachable() {
+async fn no_answer_is_unreachable_and_says_why() {
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
     let url = format!("http://{}", listener.local_addr().unwrap());
     drop(listener);
     let error = Native::with_timeout(TIMEOUT).send(Request::post_json(url, "{}".to_owned())).await.unwrap_err();
-    assert!(matches!(error, TransportError::Unreachable(_)), "{error:?}");
+    let TransportError::Unreachable(why) = error else { panic!("{error:?}") };
+    let refused = why.to_lowercase().contains("connection refused");
+    assert!(why.starts_with("error sending request: ") && refused && !why.contains("http://"), "{why}");
 }
 
 #[test]
