@@ -19,9 +19,12 @@ impl Standing {
     /// it; the highest of them. At 1 the cross positions need all that backs them, and past it they are
     /// liquidated. Zero with no cross position.
     ///
+    /// It is also 1 where cross positions need margin and nothing at all is left to back them, which the
+    /// formula gives no number for and the docs' example leaves out. So read 1 as liquidation as well, and
+    /// not as less near to it than 5.
+    ///
     /// Read every dex the account trades on first: one left out is not counted. `None` when spot was not
-    /// read, on any other mode, or past what a `Dec` counts. Where cross positions need margin and nothing
-    /// is left to back them it is 1, where the docs' example leaves the token out.
+    /// read, on any other mode, or past what a `Dec` counts.
     #[must_use]
     pub fn unified_ratio(&self, collateral: &Collateral) -> Option<Dec> {
         let spot = self.spot.as_ref().filter(|_| self.keeping() == Keeping::Unified)?;

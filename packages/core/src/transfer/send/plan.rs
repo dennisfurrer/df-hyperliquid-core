@@ -143,7 +143,9 @@ pub enum Refused {
 pub struct Ctx {
     /// The network the action is signed for.
     pub network: Network,
-    /// The account that moves the money.
+    /// The account that signs and whose money moves. A subaccount's is moved by its master, in an action
+    /// that names it (`for_sub_account`, `from_sub_account`), and not by these plans: they name none, so
+    /// they would move the master's.
     pub account: Address,
     /// How the account keeps its balances, from its mode.
     pub keeping: Keeping,

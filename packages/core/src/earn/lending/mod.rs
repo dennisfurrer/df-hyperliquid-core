@@ -12,7 +12,8 @@ pub use interest::{Interest, user_interest, user_interest_request};
 #[allow(deprecated)] // Exported until 2.0, as it was.
 pub use math::borrowable;
 pub use math::{
-    GLOBAL_BORROW_CAP, PROTOCOL_SHARE, RATE_PLACES, USER_BORROW_CAP, borrow_rate, still_borrowable, supply_rate,
+    GLOBAL_BORROW_CAP, PROTOCOL_SHARE, RATE_PLACES, USER_BORROW_CAP, USER_SUPPLY_CAPS, borrow_rate, still_borrowable,
+    supply_rate,
 };
 pub use plan::{Balance, Change, Ctx, Effect, Plan, Refused};
 pub use state::{

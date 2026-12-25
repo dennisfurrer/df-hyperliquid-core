@@ -24,6 +24,10 @@ pub const USER_BORROW_CAP: Dec = Dec::from_int(50_000_000);
 /// The most USDC every account together may owe: the docs' global borrow cap.
 pub const GLOBAL_BORROW_CAP: Dec = Dec::from_int(500_000_000);
 
+/// The most of a collateral that backs one account's borrowing: the docs' user supply caps, by the spot
+/// token's name (BTC is `UBTC` in spot).
+pub const USER_SUPPLY_CAPS: [(&str, Dec); 2] = [("HYPE", Dec::from_int(1_000_000)), ("UBTC", Dec::from_int(200))];
+
 /// The borrow rate's floor, 5% a year.
 const BASE_RATE: Dec = Dec::lit::<2>(5);
 /// Where the rate turns up: 80% utilization.
@@ -103,6 +107,9 @@ fn ratio(part: Dec, whole: Dec) -> Option<Dec> {
 /// liquidatable. A token held in spot backs nothing until it is supplied; a portfolio-margin account's
 /// holdings are supplied as they are. A caller holding the spot state should also cap it at USDC's
 /// `tokenToAvailableAfterMaintenance`.
+///
+/// What an account supplies past [`USER_SUPPLY_CAPS`] backs nothing, but is counted here: a reserve does
+/// not say which token it is. For an account that holds more, hand in a `state` with no more than the cap.
 #[must_use]
 pub fn still_borrowable(reserves: &[(u32, ReserveState)], state: &UserState) -> Dec {
     let Some(usdc) = reserve(reserves, USDC_INDEX) else { return Dec::ZERO };

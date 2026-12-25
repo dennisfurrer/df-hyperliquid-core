@@ -79,9 +79,9 @@ fn a_subaccount_is_read_at_its_own_address_with_its_own_states_and_traded_as_the
     );
 }
 
-/// A subaccount trades on every market, splits and merges, schedules a cancel and moves its own
-/// balances, as the docs say. Its approvals, what is the master's own, and what only its own key could
-/// sign are refused rather than done as the master.
+/// A subaccount trades on every market, splits and merges and schedules a cancel, as the docs say. Its
+/// approvals, what is the master's own, what only its own key could sign, and the moves that would take
+/// the master's money are refused rather than done as the master.
 #[test]
 fn what_a_subaccount_refuses_is_data() {
     let sub = sub();
@@ -100,12 +100,10 @@ fn what_a_subaccount_refuses_is_data() {
         ActionKind::Noop,
         ActionKind::ScheduleCancel,
         ActionKind::UserOutcome,
-        ActionKind::UsdClassTransfer,
-        ActionKind::SendAsset,
-        ActionKind::AgentSendAsset,
         ActionKind::UserSetAbstraction,
         ActionKind::AgentSetAbstraction,
     ];
+    let ledger = [ActionKind::UsdClassTransfer, ActionKind::SendAsset, ActionKind::AgentSendAsset];
     let (approves, masters_own, no_key) = (
         [ActionKind::ApproveAgent, ActionKind::ApproveBuilderFee],
         [
@@ -119,6 +117,7 @@ fn what_a_subaccount_refuses_is_data() {
     let expected = does
         .map(|kind| (kind, None))
         .into_iter()
+        .chain(ledger.map(|kind| (kind, Some(SubRefusal::LedgerMove))))
         .chain(approves.map(|kind| (kind, Some(SubRefusal::Approval))))
         .chain(masters_own.map(|kind| (kind, Some(SubRefusal::MastersOwn))))
         .chain(no_key.map(|kind| (kind, Some(SubRefusal::NoKey))));

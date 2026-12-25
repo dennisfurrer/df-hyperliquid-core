@@ -1,6 +1,6 @@
 //! An account's mode: how its balances are kept, as `userAbstraction` answers, the read, and
 //! changing it with `userSetAbstraction` (the account's own wallet) or `agentSetAbstraction` (an
-//! agent, for its master). Unified back to standard is refused.
+//! agent, for its master).
 
 use std::fmt;
 
@@ -169,8 +169,9 @@ impl AbstractionMode {
     }
 }
 
-/// `userSetAbstraction`, signed by the account's own wallet. `user` is the
-/// account whose mode changes. Unified back to standard is refused.
+/// `userSetAbstraction`, signed by the account's own wallet. `user` is the account whose mode changes:
+/// the signer's own, or a subaccount of it. Unified back to standard may be refused
+/// ([`AbstractionMode::is_refused_from`]).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct UserSetAbstraction {
     user: Address,

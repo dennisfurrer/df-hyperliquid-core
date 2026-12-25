@@ -44,11 +44,11 @@ fn row(coin: &str, token: u32, total: &str, hold: &str) -> SpotBalance {
     }
 }
 
-/// 500 USDC with 120 held, 80 USDT0, 10 HYPE; 100 on the main dex and 25 on `xyz`.
+/// 500 USDC with 120 held, 80 USDT0, 10 HYPE; 100 on the main dex, 25 on `xyz` and 7 USDT0 on `cash`.
 fn standing(mode: Option<Abstraction>) -> Standing {
     Standing {
         mode,
-        dexes: vec![dex("", "100"), dex("xyz", "25")],
+        dexes: vec![dex("", "100"), dex("xyz", "25"), dex("cash", "7")],
         spot: Some(SpotState {
             balances: vec![row("USDC", USDC, "500", "120"), row("USDT0", USDT, "80", "0"), row("HYPE", 150, "10", "0")],
             ..SpotState::default()
@@ -77,7 +77,8 @@ fn each_mode_draws_each_market_on_the_balance_it_keeps_for_it() {
         (Some(Disabled), spot, "380", USDC, Source::Spot),
         (Some(Disabled), Surface::Outcomes, "380", USDC, Source::Spot),
         (Some(Disabled), Surface::Spot { quote: USDT }, "80", USDT, Source::Spot),
-        (Some(Disabled), perps("cash"), "0", USDT, own("cash")),
+        (Some(Disabled), perps("cash"), "7", USDT, own("cash")),
+        (Some(Disabled), perps("hyna"), "0", 235, own("hyna")),
         (None, perps("xyz"), "25", USDC, own("xyz")),
         (Some(UnifiedAccount), perps("xyz"), "380", USDC, Source::Unified),
         (Some(UnifiedAccount), perps("cash"), "80", USDT, Source::Unified),
@@ -92,6 +93,9 @@ fn each_mode_draws_each_market_on_the_balance_it_keeps_for_it() {
         let usable = standing.usable(surface, &collateral(), hype_at_40);
         let expected = Usable { amount: dec(amount), token, from, borrowable: Dec::ZERO };
         assert_eq!(usable, expected, "{mode:?} on {surface:?}");
+        let listed = standing.balances(&collateral());
+        let paying = payer(&listed, surface, &collateral()).map_or(Dec::ZERO, |balance| balance.available);
+        assert_eq!(paying, usable.amount, "{mode:?} on {surface:?}: the balance listed as paying for it");
     }
     let mut unread = standing(None);
     assert!(!unread.pools(), "a mode not read is standard");
@@ -105,12 +109,13 @@ fn each_mode_draws_each_market_on_the_balance_it_keeps_for_it() {
 type Change = fn(&mut SpotState);
 
 /// 10 HYPE at 40 is 400, lent against at 0.65 unless the row says its own; 0.01 BTC at 80000 at
-/// 0.5. Less what is owed, held to what USDC has free after maintenance, and nothing once
-/// liquidatable. No row here says the venue's own figure, without which USDT0 borrows nothing.
+/// 0.5. Less what is owed, held to what USDC has free after maintenance, on no more than a million HYPE,
+/// and nothing once liquidatable. No row here says the venue's own figure, without which USDT0 borrows
+/// nothing.
 #[test]
 fn portfolio_margin_adds_what_it_would_lend_against_its_collateral() {
     let usdc = Surface::Spot { quote: USDC };
-    let cases: [(Change, Surface<'_>, &str, &str); 6] = [
+    let cases: [(Change, Surface<'_>, &str, &str); 7] = [
         (|_| {}, Surface::Perps { dex: "" }, "640", "260"),
         (|spot| spot.balances[0].borrowed = Some(dec("60")), usdc, "580", "200"),
         (|_| {}, Surface::Perps { dex: "cash" }, "80", "0"),
@@ -124,6 +129,7 @@ fn portfolio_margin_adds_what_it_would_lend_against_its_collateral() {
             "530",
             "150",
         ),
+        (|spot| spot.balances[2].total = dec("1500000"), usdc, "26000380", "26000000"),
         (|spot| spot.portfolio_margin_ratio = Some(dec("0.96")), usdc, "380", "0"),
     ];
     for (change, surface, amount, borrowable) in cases {

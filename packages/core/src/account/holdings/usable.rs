@@ -8,6 +8,7 @@ use crate::account::holdings::keeping::Keeping;
 use crate::account::holdings::spot::Risk;
 use crate::account::holdings::standing::Standing;
 use crate::client::USDC_INDEX;
+use crate::earn::lending::USER_SUPPLY_CAPS;
 use crate::utils::Dec;
 
 /// What portfolio margin lends against each eligible collateral, in
@@ -103,7 +104,8 @@ pub enum Pays {
     UsdcPerps,
     /// Spot and outcome orders.
     Spot,
-    /// A pooled account's one balance of a token: every market settled in it.
+    /// Every market settled in the token: a pooled account's one balance of it, and on DEX abstraction
+    /// what spot holds of any token but USDC.
     Any,
 }
 
@@ -122,8 +124,9 @@ pub struct Balance {
     pub pays: Pays,
 }
 
-/// The balance an order on `surface` draws on, or `None` when the account
-/// holds none that pays for it.
+/// The balance an order on `surface` draws on, or `None` when none of these pays for it. A pair quoted
+/// in a token that no dex posts is paid from spot too, and [`Standing::balances`] does not list that
+/// token: [`Standing::usable`] says what there is of it.
 #[must_use]
 pub fn payer<'a>(balances: &'a [Balance], surface: Surface<'_>, collateral: &Collateral) -> Option<&'a Balance> {
     let token = surface.token(collateral);
@@ -176,6 +179,9 @@ impl Standing {
     /// Every balance an order can draw on, by what it pays for. Spot counts
     /// USDC and the dexes' collateral tokens: USDC always, another only when
     /// held. Any other token is a holding, not a balance.
+    ///
+    /// On DEX abstraction only the main dex is listed: every other one draws on its USDC, or on what spot
+    /// holds of another collateral.
     #[must_use]
     pub fn balances(&self, collateral: &Collateral) -> Vec<Balance> {
         let keeping = self.keeping();
@@ -183,16 +189,16 @@ impl Standing {
         if !keeping.pools() {
             for dex in &self.dexes {
                 let token = collateral.of(&dex.dex);
-                let pays = match (keeping, dex.dex.is_empty(), token == USDC_INDEX) {
-                    (Keeping::Native, true, _) => Pays::UsdcPerps,
-                    (Keeping::Native, false, true) => continue,
+                let pays = match (keeping, dex.dex.is_empty()) {
+                    (Keeping::Native, true) => Pays::UsdcPerps,
+                    (Keeping::Native, false) => continue,
                     _ => Pays::Perps { dex: dex.dex.clone() },
                 };
                 let summary = &dex.state.margin_summary;
                 out.push(Balance { token, total: summary.account_value, available: dex.state.withdrawable, pays });
             }
         }
-        let pays = match keeping.pools() {
+        let pays = |token: u32| match keeping.pools() || (keeping == Keeping::Native && token != USDC_INDEX) {
             true => Pays::Any,
             false => Pays::Spot,
         };
@@ -206,10 +212,10 @@ impl Standing {
                 continue;
             }
             usdc |= token == USDC_INDEX;
-            out.push(Balance { token, total: row.total, available, pays: pays.clone() });
+            out.push(Balance { token, total: row.total, available, pays: pays(token) });
         }
         if !usdc {
-            let none = Balance { token: USDC_INDEX, total: Dec::ZERO, available: Dec::ZERO, pays };
+            let none = Balance { token: USDC_INDEX, total: Dec::ZERO, available: Dec::ZERO, pays: pays(USDC_INDEX) };
             let at = out.iter().position(|balance| balance.pays == Pays::Spot || balance.pays == Pays::Any);
             out.insert(at.unwrap_or(out.len()), none);
         }
@@ -265,8 +271,9 @@ impl Standing {
 
     /// What portfolio margin would lend in USDC now: the venue's own figure where USDC's row says it
     /// ([`SpotBalance::borrowable`](crate::account::holdings::spot::SpotBalance::borrowable)). Else each
-    /// eligible token's total at `price` and its loan-to-value (the row's own `ltv`, else [`LTV`]), less
-    /// what is owed already and at most what USDC has free after maintenance where the venue says that.
+    /// eligible token's total, up to its cap ([`USER_SUPPLY_CAPS`]), at `price` and its loan-to-value (the
+    /// row's own `ltv`, else [`LTV`]), less what is owed already and at most what USDC has free after
+    /// maintenance where the venue says that.
     /// Nothing once liquidatable, and nothing on any other mode.
     #[must_use]
     pub fn borrowable(&self, price: &impl Fn(&str) -> Option<Dec>) -> Dec {
@@ -286,7 +293,9 @@ impl Standing {
                 let ltv = row.ltv.or_else(|| {
                     LTV.iter().find(|(coin, _)| *coin == row.coin).map(|(_, hundredths)| Dec::lit::<2>(*hundredths))
                 })?;
-                row.total.checked_mul(price(&row.coin)?)?.checked_mul(ltv).filter(|lent| lent.is_positive())
+                let cap = USER_SUPPLY_CAPS.iter().find(|(coin, _)| *coin == row.coin).map(|(_, cap)| *cap);
+                let backing = cap.map_or(row.total, |cap| row.total.min(cap));
+                backing.checked_mul(price(&row.coin)?)?.checked_mul(ltv).filter(|lent| lent.is_positive())
             })
             .fold(Dec::ZERO, |sum, lent| sum.checked_add(lent).unwrap_or(sum));
         let owed =

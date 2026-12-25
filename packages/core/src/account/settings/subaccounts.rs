@@ -42,11 +42,13 @@ pub enum SubRefusal {
     #[deprecated(since = "1.1.0", note = "a subaccount's orders are not refused by their market")]
     #[error("a subaccount's order names its market, since its spot and HIP-4 orders are refused")]
     MarketUnknown,
-    /// No longer given: its master moves its balances with
-    /// [`UsdClassTransfer::for_sub_account`](crate::transfer::UsdClassTransfer::for_sub_account), and an
-    /// agent with [`AgentSendAsset::from_sub_account`](crate::transfer::AgentSendAsset::from_sub_account).
-    #[deprecated(since = "1.1.0", note = "`usdClassTransfer` and `agentSendAsset` name the subaccount")]
-    #[error("a subaccount moves nothing between its own ledgers here")]
+    /// A move of its money by `usdClassTransfer`, `sendAsset` or `agentSendAsset`. Each moves the
+    /// signer's own unless the action names the subaccount, which the plans of
+    /// [`transfer::Ctx`](crate::transfer::Ctx) do not: build the action and name it, with
+    /// [`UsdClassTransfer::for_sub_account`](crate::transfer::UsdClassTransfer::for_sub_account),
+    /// [`SendAsset::from_sub_account`](crate::transfer::SendAsset::from_sub_account) or, for an agent,
+    /// [`AgentSendAsset::from_sub_account`](crate::transfer::AgentSendAsset::from_sub_account).
+    #[error("a subaccount's money is moved by an action that names the subaccount; this one moves its master's")]
     LedgerMove,
     /// An approval: `approveAgent` or `approveBuilderFee`.
     #[error("a subaccount approves nothing: its master's agent signs for it")]
@@ -104,9 +106,9 @@ impl AccountRef {
 
     /// Why this account does not do `kind`, or `None` when it may. An L1 action is done for a
     /// subaccount by posting it with [`AccountRef::vault_address`], as the exchange endpoint docs say of
-    /// every one of them. `sendAsset`, `agentSendAsset`, `usdClassTransfer` and `userSetAbstraction` name
-    /// the subaccount inside the action instead. `market` changes nothing: a subaccount trades perps,
-    /// spot and outcomes. The master's own account refuses nothing here.
+    /// every one of them; `userSetAbstraction` names it as its `user`. Moving its money is refused, since
+    /// an action built as for the master moves the master's ([`SubRefusal::LedgerMove`]). `market` changes
+    /// nothing: a subaccount trades perps, spot and outcomes. The master's own account refuses nothing here.
     #[must_use]
     pub fn refuses(&self, kind: ActionKind, market: Option<AssetKind>) -> Option<SubRefusal> {
         let _ = market;
@@ -117,7 +119,11 @@ impl AccountRef {
             | ActionKind::SubAccountModify
             | ActionKind::SubAccountTransfer
             | ActionKind::SubAccountSpotTransfer => Some(SubRefusal::MastersOwn),
-            ActionKind::SendAsset | ActionKind::UsdClassTransfer | ActionKind::UserSetAbstraction => None,
+            ActionKind::UsdClassTransfer | ActionKind::SendAsset | ActionKind::AgentSendAsset => {
+                Some(SubRefusal::LedgerMove)
+            }
+            // The docs: `userSetAbstraction`'s user "can be a sub-account of the user".
+            ActionKind::UserSetAbstraction => None,
             user_signed if user_signed.is_user_signed() => Some(SubRefusal::NoKey),
             _ => None,
         }
