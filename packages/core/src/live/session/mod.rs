@@ -1,7 +1,8 @@
 //! One connection's state with no socket and no clock: the socket's owner hands in what happened
 //! and when, and sends what comes back. Of the venue's per-IP limits, subscriptions, users and
-//! posts in flight are refused here; connections and message rates are the owner's to keep. A
-//! subscription the venue refuses, or closes sockets on, is sent no more ([`Session::held`]).
+//! posts in flight are refused here, and its own reconnects stay inside the connections and messages a
+//! minute; the rest is the owner's to keep. A subscription the venue refuses, or closes sockets on, is
+//! sent no more ([`Session::held`]).
 
 mod asked;
 pub mod limits;
@@ -119,16 +120,15 @@ impl Session {
         matches!(self.link, Link::Open { .. })
     }
 
-    /// What this session subscribes to on every socket, in the order it was asked for. One that two
-    /// sockets closed on with nothing answered goes last.
+    /// What this session subscribes to on every socket, in the order it was asked for.
     #[must_use]
     pub fn wanted(&self) -> &[Subscription] {
         &self.wanted
     }
 
-    /// What was asked for and is no longer sent: the venue refused it in words, or closed
-    /// [`HELD_AFTER`] sockets on it while it answered others, as it does for a coin it does not know, a
-    /// settled outcome's among them. [`Session::subscribe`] asks for one again.
+    /// What was asked for and is no longer sent: the venue refused it in words, or it is on a coin that
+    /// [`HELD_AFTER`] sockets closed on while everything else was answered, as they do on one the venue
+    /// does not know, a settled outcome's among them. [`Session::subscribe`] asks for one again.
     #[must_use]
     pub fn held(&self) -> &[Subscription] {
         &self.held
@@ -180,6 +180,7 @@ impl Session {
     /// wanted.
     pub fn unsubscribe(&mut self, subscription: &Subscription) -> Option<String> {
         self.held.retain(|held| held != subscription);
+        self.asked.forget(subscription);
         let at = self.wanted.iter().position(|wanted| wanted == subscription)?;
         let gone = self.wanted.remove(at);
         self.is_open().then(|| unsubscribe(&gone))
@@ -207,14 +208,31 @@ impl Session {
         Ok((id, post(id, request)))
     }
 
-    /// The socket opened at `now`. Gives the frames that subscribe to everything wanted, in
-    /// order.
+    /// The time is `now`: what is asked for or posted next is dated by it. A feed says so before each
+    /// command, since a quiet socket may have told the session nothing for a while.
+    #[cfg_attr(not(any(feature = "native", feature = "web")), allow(dead_code))]
+    pub(crate) const fn clock(&mut self, now: u64) {
+        if now > self.now {
+            self.now = now;
+        }
+    }
+
+    /// Lets go of the post `id`, which was not sent after all.
+    #[cfg_attr(not(feature = "native"), allow(dead_code))]
+    pub(crate) fn unsent(&mut self, id: u64) {
+        if let Some(at) = self.waiting.iter().position(|waiting| *waiting == id) {
+            self.waiting.remove(at);
+            self.posted.remove(at);
+        }
+    }
+
+    /// The socket opened at `now`. Gives the frames that subscribe to everything wanted, in order. What is
+    /// on a coin the sockets before it closed on ([`Retry::suspect`]) goes last, until the venue answers it.
     pub fn opened(&mut self, now: u64) -> Vec<String> {
         self.now = self.now.max(now);
         self.link = Link::Open { since: now, heard: now, kept: now, talked: false, pinged: now };
-        self.asked.opened(&self.wanted, now);
         self.opens.push((now, self.wanted.len()));
-        self.wanted.iter().map(subscribe).collect()
+        self.asked.opened(&self.wanted, now)
     }
 
     /// A text frame arrived at `now`. Anything that arrives shows the socket is alive, whether it
@@ -235,25 +253,24 @@ impl Session {
             Ok(Frame::Post(reply)) => Some(reply.id),
             Ok(Frame::Error(refusal)) => {
                 if let Some(subscription) = refusal.unserved() {
-                    self.asked.answered(&subscription);
+                    self.asked.answered(&subscription, now);
                     self.hold(|wanted| *wanted == subscription);
                 } else if let Some(subscription) = refusal.already_served() {
-                    self.asked.answered(&subscription);
+                    self.asked.answered(&subscription, now);
                 }
                 refusal.post_id()
             }
             Ok(Frame::Ack(ack)) if ack.method == Method::Subscribe => {
                 if let Ok(subscription) = ack.subscription() {
-                    self.asked.answered(&subscription);
+                    self.asked.answered(&subscription, now);
                 }
                 None
             }
             Ok(_) => None,
             Err(bad) => bad.post_id,
         };
-        if let Some(at) = answered.and_then(|id| self.waiting.iter().position(|waiting| *waiting == id)) {
-            self.waiting.remove(at);
-            self.posted.remove(at);
+        if let Some(id) = answered {
+            self.unsent(id);
         }
         frame
     }

@@ -5,7 +5,8 @@
 //!
 //! Everything runs on the one JS thread: the socket's events and the timer call into the
 //! feed as tasks of their own, and [`Feed::next`] waits for the events they leave. The session's times
-//! come from `performance.now()`, so a step of the system clock changes nothing.
+//! come from `performance.now()`, so setting the system clock back changes nothing; set forward, it
+//! counts as time the machine slept, and a socket quiet for that long is dialled again.
 
 mod js;
 
@@ -152,6 +153,8 @@ impl Feed {
         if driver.stopped {
             return Err(FeedError::Stopped);
         }
+        let now = driver.since.now();
+        driver.session.clock(now);
         act(&mut driver)
     }
 }

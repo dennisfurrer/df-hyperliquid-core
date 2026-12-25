@@ -251,6 +251,39 @@ async fn a_post_whose_caller_gave_up_is_never_sent() {
     assert_eq!(last, sent);
 }
 
+/// Nor is it when its caller stops waiting just before the feed takes it up, and it does not count as one
+/// the venue still has to answer.
+#[tokio::test]
+async fn a_post_nobody_waits_for_is_let_go_when_it_is_taken_up() {
+    let mut session = Session::new(Network::Mainnet);
+    let _ = session.opened(0);
+    let (reply, answer) = oneshot::channel();
+    drop(answer);
+    assert_eq!(handle(&mut session, 5, Command::Post(padded("givenUp", 1), reply)), None);
+    assert!(session.waiting().is_empty());
+    let (reply, answer) = oneshot::channel();
+    let sent = handle(&mut session, 6, Command::Post(padded("waitedFor", 1), reply)).unwrap();
+    assert_eq!((answer.await.unwrap(), session.waiting()), (Ok(2), &[2][..]));
+    assert_eq!(sent, crate::live::post(2, &padded("waitedFor", 1)));
+}
+
+/// The venue answers the first subscriptions while the last are still going out. The socket is said to be
+/// open before anything that came over it.
+#[tokio::test]
+async fn opened_comes_before_every_frame_of_the_socket() {
+    let (listener, url) = listen_narrowly().await;
+    let mut session = Session::new(Network::Mainnet);
+    for coin in 0..500 {
+        session.subscribe(book(&format!("#{coin}{}", "0".repeat(4_000)))).unwrap();
+    }
+    let mut feed = Feed::start_at(url, session);
+    let mut server = accept(&listener).await;
+    text(&mut server).await;
+    server.send(Message::text(EMPTY_BOOK)).await.unwrap();
+    assert_eq!(event(&mut feed).await, Event::Opened);
+    assert!(matches!(event(&mut feed).await, Event::Frame(frame) if matches!(*frame, Frame::Book(_))));
+}
+
 /// A host that takes the connection and never answers the handshake.
 #[tokio::test]
 async fn a_dial_nobody_answers_is_given_up() {

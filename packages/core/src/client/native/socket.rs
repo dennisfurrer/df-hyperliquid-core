@@ -3,7 +3,8 @@
 //! when asked. Subscriptions made while down are sent on the next open; a post made while down
 //! is refused, and one cut off by a drop is reported, never resent.
 //!
-//! The session's times come from a monotonic clock, so a step of the system's changes nothing. A
+//! The session's times come from a monotonic clock, so setting the system's back changes nothing; set
+//! forward, it counts as time the machine slept, and a socket quiet for that long is dialled again. A
 //! write the network does not take stops neither the reading nor the silence rule.
 
 use std::collections::VecDeque;
@@ -86,8 +87,10 @@ impl Feed {
     /// Sends an info request or a signed action over the socket, and gives
     /// its id; the answer arrives as [`crate::live::Frame::Post`] with the same id.
     ///
-    /// While the network takes nothing, a post waits for what was sent before it. One whose caller
-    /// stops waiting (a `timeout` around this call, say) before its id came back is not sent.
+    /// While the network takes nothing, a post waits for what was sent before it. Wait for the id: when
+    /// this call is dropped before it comes back (a `select!` or a `timeout` around it), a post the feed
+    /// has not taken up yet is not sent, but one it just has is. So read the account, or cancel the order
+    /// by its client id, before sending anything like it again.
     pub async fn post(&self, request: Post) -> Result<u64, FeedError> {
         let (reply, answer) = oneshot::channel();
         self.commands.send(Command::Post(request, reply)).map_err(|_| FeedError::Stopped)?;
@@ -179,7 +182,7 @@ async fn run(
                 dialled = &mut dial => break dialled,
                 command = commands.recv() => match command {
                     Some(command) => {
-                        handle(&mut session, command);
+                        handle(&mut session, since.now(), command);
                     }
                     None => return,
                 },
@@ -204,7 +207,7 @@ async fn run(
                 () = sleep_until(until) => break,
                 command = commands.recv() => match command {
                     Some(command) => {
-                        handle(&mut session, command);
+                        handle(&mut session, since.now(), command);
                     }
                     None => return,
                 },
@@ -224,15 +227,13 @@ async fn open(
     let (sink, mut stream) = socket.split();
     let mut out = Outgoing { sink, frames: VecDeque::new(), writing: false };
     out.frames.extend(session.opened(since.now()).into_iter().map(Message::text));
-    let mut opened = false;
+    // Told before anything is read, so no frame of this socket comes ahead of it: the venue answers the
+    // first subscriptions while the last are still going out.
+    if events.send(Delivered::new(Event::Opened, None)).is_err() {
+        return Outcome::Stop;
+    }
     loop {
         let idle = out.is_empty();
-        if idle && !opened {
-            opened = true;
-            if events.send(Delivered::new(Event::Opened, None)).is_err() {
-                return Outcome::Stop;
-            }
-        }
         let wake = session.due().and_then(|at| since.moment(at));
         tokio::select! {
             written = out.write(), if !idle => {
@@ -265,7 +266,7 @@ async fn open(
             // One command at a time: the next is taken once the last one's frame has left, so a post
             // whose caller gave up meanwhile is not sent.
             command = commands.recv(), if idle => match command {
-                Some(command) => out.frames.extend(handle(session, command).map(Message::text)),
+                Some(command) => out.frames.extend(handle(session, since.now(), command).map(Message::text)),
                 None => return Outcome::Stop,
             },
             () = until(wake) => match session.tick(since.now()) {
@@ -306,9 +307,10 @@ impl Outgoing {
     }
 }
 
-/// Puts a command to the session and answers its caller; gives the frame to
+/// Puts a command to the session at `now` and answers its caller; gives the frame to
 /// send, if the socket is open and there is one.
-fn handle(session: &mut Session, command: Command) -> Option<String> {
+fn handle(session: &mut Session, now: u64, command: Command) -> Option<String> {
+    session.clock(now);
     match command {
         Command::Subscribe(subscription, reply) => match session.subscribe(subscription) {
             Ok(frame) => {
@@ -321,11 +323,13 @@ fn handle(session: &mut Session, command: Command) -> Option<String> {
             }
         },
         Command::Unsubscribe(subscription) => session.unsubscribe(&subscription),
-        // Its caller gave up waiting: an action sent now would land after the moment it was for.
-        Command::Post(_, reply) if reply.is_closed() => None,
         Command::Post(request, reply) => match session.post(&request) {
             Ok((id, frame)) => {
-                let _ = reply.send(Ok(id));
+                if reply.send(Ok(id)).is_err() {
+                    // Its caller gave up waiting: an action sent now would land after the moment it was for.
+                    session.unsent(id);
+                    return None;
+                }
                 Some(frame)
             }
             Err(refused) => {

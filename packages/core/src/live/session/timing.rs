@@ -2,8 +2,8 @@
 //! owner, and how long a closed socket waits before it connects again.
 
 use crate::live::Subscription;
-use crate::live::session::asked::{Verdict, closes_on_its_coin};
-use crate::live::session::{Link, MAX_MESSAGES_PER_MINUTE, Session};
+use crate::live::session::asked::{Verdict, closes_on};
+use crate::live::session::{Link, MAX_MESSAGES_PER_MINUTE, MAX_NEW_CONNECTIONS_PER_MINUTE, Session};
 
 /// The longest a feed dials for, name lookup, TLS and handshake together; [`Timing::silent_ms`] when
 /// that is shorter. A dial nobody answers would otherwise take minutes to fail.
@@ -67,9 +67,9 @@ pub struct Retry {
     /// Posts sent and never answered. Unknown, not failed: an action among them may have
     /// landed, so none is sent again; read the account to find out.
     pub unanswered: Vec<u64>,
-    /// The first subscription the venue had not answered when the socket closed soon after it was sent.
-    /// The venue closes a socket on a coin it does not know, so one that comes back here is the likely
-    /// reason.
+    /// The first subscription the venue had not answered, when the socket closed soon after it was sent
+    /// and it is one the venue closes sockets on: a `bbo`, `l2Book`, `trades` or `candle`, on a coin it
+    /// does not know. One that comes back here is the likely reason.
     pub suspect: Option<Subscription>,
     /// What the session stopped sending because of this close: the suspect, and the other
     /// subscriptions on its coin that the venue closes sockets on ([`Session::held`]).
@@ -108,12 +108,13 @@ impl Session {
     /// more, so many clients dropped at once do not return at once. It starts over after a
     /// socket that held ([`Timing::steady_ms`]). There is no last attempt.
     ///
-    /// A subscription the venue closed [`HELD_AFTER`](crate::live::session::HELD_AFTER) sockets on,
-    /// while it answered others, is sent no more, and the wait goes back to a second or less.
+    /// What is on a coin that [`HELD_AFTER`](crate::live::session::HELD_AFTER) sockets closed on, with
+    /// everything else answered, is sent no more. While such a coin is being found the wait is a second at
+    /// most, and up to a quarter more.
     ///
-    /// Every socket is sent every subscription, so with many of them (over 220 or so) sockets that keep
-    /// closing would pass the messages the venue allows a minute ([`MAX_MESSAGES_PER_MINUTE`]): then
-    /// the wait is until the minute has room for them again.
+    /// It is never sooner than the venue's limits a minute allow: [`MAX_NEW_CONNECTIONS_PER_MINUTE`], and
+    /// [`MAX_MESSAGES_PER_MINUTE`], which many subscriptions reach first, since every socket is sent all of
+    /// them.
     pub fn closed(&mut self, now: u64, random: u64) -> Retry {
         if let Link::Open { since, talked: true, .. } = self.link
             && now.saturating_sub(since) >= self.timing.steady_ms
@@ -123,20 +124,13 @@ impl Session {
         let (mut suspect, mut held) = (None, Vec::new());
         if self.is_open()
             && let Some((closed_on, verdict)) = self.asked.closed(now)
-            && let Some(at) = self.wanted.iter().position(|wanted| *wanted == closed_on)
+            && self.wanted.contains(&closed_on)
         {
-            match verdict {
-                Verdict::Again => {}
-                Verdict::Last => self.wanted[at..].rotate_left(1),
-                Verdict::Hold => {
-                    let on_its_coin = |wanted: &Subscription| {
-                        closes_on_its_coin(wanted)
-                            && closes_on_its_coin(&closed_on)
-                            && wanted.coin() == closed_on.coin()
-                    };
-                    held = self.hold(|wanted| *wanted == closed_on || on_its_coin(wanted));
-                    self.failures = self.failures.min(2);
-                }
+            if verdict == Verdict::Unknown {
+                held = self.hold(|wanted| closes_on(wanted) == closes_on(&closed_on));
+            }
+            if verdict != Verdict::Unsure {
+                self.failures = self.failures.min(2);
             }
             suspect = Some(closed_on);
         }
@@ -151,13 +145,14 @@ impl Session {
         Retry { after_ms, unanswered: std::mem::take(&mut self.waiting), suspect, held }
     }
 
-    /// How long until the last minute's subscriptions leave room to send every wanted one again.
+    /// How long until the last minute leaves room for one more socket and every wanted subscription on it.
     fn until_room(&mut self, now: u64) -> u64 {
         self.opens.retain(|(at, _)| now.saturating_sub(*at) < MINUTE_MS);
         let mut sent: usize = self.opens.iter().map(|(_, count)| count).sum();
         let mut wait = 0;
-        for (at, count) in &self.opens {
-            if sent.saturating_add(self.wanted.len()) <= MAX_MESSAGES_PER_MINUTE {
+        for (left, (at, count)) in (1..=self.opens.len()).rev().zip(&self.opens) {
+            let subscriptions_fit = sent.saturating_add(self.wanted.len()) <= MAX_MESSAGES_PER_MINUTE;
+            if subscriptions_fit && left < MAX_NEW_CONNECTIONS_PER_MINUTE {
                 break;
             }
             sent -= count;

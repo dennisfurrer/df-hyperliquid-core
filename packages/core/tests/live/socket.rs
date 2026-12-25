@@ -72,7 +72,7 @@ async fn a_settled_outcome_does_not_keep_the_other_subscriptions_down() {
             _ => {}
         }
     }
-    assert_eq!(closed, 2, "two sockets to be sure");
+    assert_eq!(closed, 3, "three sockets to be sure");
     assert_eq!(held, [bbo("#10"), Subscription::Trades { coin: "#10".to_owned() }]);
 }
 

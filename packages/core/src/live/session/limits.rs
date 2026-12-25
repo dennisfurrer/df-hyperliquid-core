@@ -9,7 +9,8 @@ pub const MAX_CONNECTIONS: usize = 10;
 pub const MAX_NEW_CONNECTIONS_PER_MINUTE: usize = 30;
 /// Subscriptions an IP may hold across its connections.
 pub const MAX_SUBSCRIPTIONS: usize = 1_000;
-/// Distinct users an IP's user subscriptions may name.
+/// Distinct users an IP's user subscriptions may name, as the docs say. Mainnet took 15 on 2026-12-25 and
+/// refused the next ("Cannot track more than 15 total users."): [`Limits::users`] can be set to that.
 pub const MAX_USERS: usize = 10;
 /// Messages an IP may send a minute across its connections.
 pub const MAX_MESSAGES_PER_MINUTE: usize = 2_000;

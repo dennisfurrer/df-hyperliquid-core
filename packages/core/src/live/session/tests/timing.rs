@@ -138,3 +138,19 @@ fn many_subscriptions_are_not_sent_again_past_what_the_venue_takes_a_minute() {
         }
     }
 }
+
+/// With timing that starts over after every socket, the venue's 30 new connections a minute set the pace:
+/// each socket after the thirtieth waits until the one thirty before it is a minute old.
+#[test]
+fn no_more_sockets_open_a_minute_than_the_venue_takes() {
+    let mut session = Session::new(Network::Mainnet).with_timing(Timing { steady_ms: 0, ..Timing::DEFAULT });
+    let (mut at, mut opened) = (0, Vec::new());
+    for _ in 0..70 {
+        let _ = session.opened(at);
+        opened.push(at);
+        assert!(session.received(at + 50, &mainnet("pong")).is_ok());
+        at += 100 + session.closed(at + 100, 0).after_ms;
+    }
+    assert_eq!((opened[1], opened[29], opened[30], opened[31]), (350, 29 * 350, 60_000, 60_350));
+    assert!(opened.iter().zip(&opened[30..]).all(|(first, later)| later - first >= 60_000), "{opened:?}");
+}

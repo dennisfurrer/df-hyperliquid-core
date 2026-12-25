@@ -1,7 +1,8 @@
 //! The time a feed hands its [`Session`](crate::live::Session): milliseconds since the feed started,
-//! from a monotonic clock, so a step of the system clock neither hides a dead socket nor drops a live
-//! one. Some monotonic clocks stand still while the machine sleeps; what the system clock ran ahead by
-//! is added, so a socket that died meanwhile is given up on waking.
+//! from a monotonic clock, so a system clock set back does not hide a dead socket. Some monotonic clocks
+//! stand still while the machine sleeps; what the system clock ran ahead by is added, so a socket that
+//! died meanwhile is given up on waking. A system clock set forward looks the same: a quiet socket is
+//! dialled again for it.
 
 /// How far the system clock runs ahead of the monotonic one before the machine is taken to have slept.
 const SLEPT_MS: u64 = 1_000;

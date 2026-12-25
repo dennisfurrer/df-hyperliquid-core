@@ -20,7 +20,7 @@ pub enum Event {
         /// Why it closed or did not open, as the socket gave it.
         reason: String,
         /// When to dial again, the posts left unanswered, and any subscription the feed stopped sending
-        /// because the venue closes the socket on it (`retry.held`).
+        /// because the venue closes the socket on its coin (`retry.held`).
         retry: Retry,
     },
 }
