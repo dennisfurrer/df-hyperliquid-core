@@ -14,7 +14,7 @@ pub(crate) use k256_backend as backend;
 #[cfg(all(feature = "secp256k1", not(target_arch = "wasm32")))]
 pub(crate) use libsecp_backend as backend;
 
-use k256::ecdsa::{RecoveryId, Signature as CurveSignature, SigningKey};
+use k256::ecdsa::{RecoveryId, Signature as CurveSignature, SigningKey, VerifyingKey};
 
 use crate::account::keys::signer::{SignError, Signature, V_OFFSET};
 use crate::utils::address::Address;
@@ -28,12 +28,16 @@ pub(crate) const ORDER: [u8; 32] = [
 ];
 
 /// RFC 6979 and low-s through k256.
-pub(crate) fn sign_with_k256(key: &SigningKey, digest: &[u8; 32]) -> Result<Signature, SignError> {
-    let (signature, recovery_id): (CurveSignature, RecoveryId) =
-        key.sign_prehash_recoverable(digest).map_err(|_| SignError::Sign)?;
+pub(crate) fn sign_with_k256(key: &SigningKey, digest: &[u8; 32]) -> Signature {
+    let (signature, recovery_id): (CurveSignature, RecoveryId) = key.sign_prehash_recoverable(digest);
     let mut compact = [0u8; 64];
     compact.copy_from_slice(&signature.to_bytes());
-    Ok(signature_of(&compact, recovery_id.to_byte()))
+    signature_of(&compact, recovery_id.to_byte())
+}
+
+/// The address of a public key k256 holds.
+pub(crate) fn address_of(key: &VerifyingKey) -> Address {
+    address_of_coordinates(key.to_sec1_point(false).as_bytes().get(1..).unwrap_or_default())
 }
 
 /// The last twenty bytes of `keccak256(x || y)`: the address of a public key.
@@ -53,13 +57,17 @@ pub(crate) fn signature_of(compact: &[u8; 64], recovery_id: u8) -> Signature {
     Signature::from_parts(r, s, recovery_id + V_OFFSET)
 }
 
-/// What both backends read first, with k256, so both refuse a bad `v` or an `r` or `s` that is
-/// zero or past the group order with the same error.
+/// What both backends read first, with k256, so both refuse the same signatures with the same error:
+/// a bad `v`, an `r` or `s` that is zero or past the group order, and a high `s`. A high `s` is the
+/// same signature written a second way; neither library refuses it in recovery, and the venue does.
 pub(crate) fn read(signature: &Signature) -> Result<(CurveSignature, RecoveryId), SignError> {
     let v = signature.v();
     let recovery_id = signature.recovery_id().and_then(RecoveryId::from_byte).ok_or(SignError::BadV(v))?;
     let curve = CurveSignature::from_slice(&signature.to_compact()).map_err(|_| SignError::Malformed)?;
-    Ok((curve, recovery_id))
+    match curve.normalize_s() == curve {
+        true => Ok((curve, recovery_id)),
+        false => Err(SignError::Unrecoverable),
+    }
 }
 
 #[cfg(all(test, feature = "secp256k1", not(target_arch = "wasm32")))]

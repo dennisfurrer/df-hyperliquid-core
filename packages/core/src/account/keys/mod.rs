@@ -22,6 +22,6 @@ pub use builder::{
 };
 pub use multi_sig::{BadSigners, ConvertToMultiSigUser, MOST_SIGNERS};
 #[cfg(feature = "sign")]
-pub use signer::{LocalKey, address_of_public_key, recover, verify};
+pub use signer::{LocalKey, address_of_coordinates, address_of_public_key, recover, verify};
 pub use signer::{SignError, Signature, Signer};
 pub use signers::{ActionKind, Key, Refused, Signers, Why, may_sign};

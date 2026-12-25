@@ -103,7 +103,7 @@ fn a_signature_is_low_s_carries_an_ethereum_v_and_posts_as_r_s_v() {
         assert!(signature.v() == 27 || signature.v() == 28, "v was {}", signature.v());
         assert_eq!(signature.recovery_id(), Some(signature.v() - 27));
         let curve = CurveSignature::from_slice(&signature.to_compact()).unwrap();
-        assert!(curve.normalize_s().is_none(), "signature {index} was not low-s normalised");
+        assert_eq!(curve.normalize_s(), curve, "signature {index} was not low-s normalised");
         assert_eq!(recover(&digest, &signature).unwrap(), key.address());
         let json = signature.to_json();
         assert_eq!(

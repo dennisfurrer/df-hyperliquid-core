@@ -13,7 +13,7 @@ use serde::{Serialize, Serializer, ser::SerializeStruct};
 use zeroize::{ZeroizeOnDrop, Zeroizing};
 
 #[cfg(feature = "sign")]
-use crate::account::keys::curve::backend;
+use crate::account::keys::curve::{self, backend};
 use crate::utils::address::Address;
 #[cfg(feature = "sign")]
 use crate::utils::hex;
@@ -87,13 +87,12 @@ impl Signature {
         };
         let compact = Signature { r, s, v: V_OFFSET + parity }.to_compact();
         let curve = CurveSignature::from_slice(&compact).map_err(|_| SignError::Malformed)?;
-        Ok(match curve.normalize_s() {
-            None => Signature { r, s, v: V_OFFSET + parity },
-            Some(low) => {
-                s.copy_from_slice(&low.to_bytes()[32..]);
-                Signature { r, s, v: V_OFFSET + (parity ^ 1) }
-            }
-        })
+        let low = curve.normalize_s();
+        if low == curve {
+            return Ok(Signature { r, s, v: V_OFFSET + parity });
+        }
+        s.copy_from_slice(&low.to_bytes()[32..]);
+        Ok(Signature { r, s, v: V_OFFSET + (parity ^ 1) })
     }
 
     /// The 32-byte `r`.
@@ -168,7 +167,7 @@ impl Serialize for Signature {
 }
 
 #[cfg(feature = "sign")]
-pub use super::recovery::{address_of_public_key, recover, verify};
+pub use super::recovery::{address_of_coordinates, address_of_public_key, recover, verify};
 
 /// Whoever signs for an account. In the browser that is the wallet, handed
 /// [`TypedStruct::wallet_json`]; in tests and native tools, a [`LocalKey`].
@@ -213,7 +212,7 @@ impl LocalKey {
     /// From the 32 secret bytes; [`SignError::NotAKey`] when they are not a valid key.
     pub fn from_bytes(secret: &[u8; 32]) -> Result<Self, SignError> {
         let key = SigningKey::from_bytes(secret.into()).map_err(|_| SignError::NotAKey)?;
-        let address = address_of_public_key(key.verifying_key());
+        let address = curve::address_of(key.verifying_key());
         let signing = backend::Key::new(&key)?;
         Ok(LocalKey { key, address, signing })
     }

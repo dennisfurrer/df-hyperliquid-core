@@ -133,7 +133,11 @@ impl Stream {
 /// rustls with ring and the webpki roots, offering no ALPN protocol.
 fn tls_config() -> Result<Arc<rustls::ClientConfig>, GrpcError> {
     let roots: RootCertStore = webpki_roots::TLS_SERVER_ROOTS.iter().cloned().collect();
-    let config = rustls::ClientConfig::builder_with_provider(Arc::new(rustls::crypto::ring::default_provider()))
+    // rustls 0.23.49 deprecates ring for its lack of post-quantum key exchange. The other provider
+    // needs a C toolchain, and reqwest and tokio-tungstenite use ring here too.
+    #[allow(deprecated)]
+    let provider = rustls::crypto::ring::default_provider();
+    let config = rustls::ClientConfig::builder_with_provider(Arc::new(provider))
         .with_safe_default_protocol_versions()
         .map_err(|error| GrpcError::Connection(format!("TLS: {error}")))?
         .with_root_certificates(roots)

@@ -40,7 +40,7 @@ impl Key {
     /// that both backends give the same bytes for every digest.
     pub(crate) fn sign(&self, key: &SigningKey, digest: &[u8; 32]) -> Result<Signature, SignError> {
         if digest >= &ORDER {
-            return sign_with_k256(key, digest);
+            return Ok(sign_with_k256(key, digest));
         }
         let signed = self.context.sign_ecdsa_recoverable(Message::from_digest(*digest), &self.secret);
         let (recovery_id, compact) = signed.serialize_compact();
@@ -55,15 +55,11 @@ impl Drop for Key {
     }
 }
 
-/// The address that signed `digest`. The signature is read by k256 first ([`read`]), so a bad
-/// `v` or an `r` or `s` out of range is refused as k256 refuses it. k256 also refuses to recover
-/// a high `s` and libsecp256k1 does not, so a high `s` is refused here first, with k256's error.
-/// The verifying context holds no secret, so it is shared and not blinded.
+/// The address that signed `digest`. The signature is read by k256 first ([`read`]), so this
+/// refuses what the k256 backend refuses. The verifying context holds no secret, so it is shared
+/// and not blinded.
 pub(crate) fn recover(digest: &[u8; 32], signature: &Signature) -> Result<Address, SignError> {
-    let (curve, recovery_id) = read(signature)?;
-    if curve.normalize_s().is_some() {
-        return Err(SignError::Unrecoverable);
-    }
+    let (_, recovery_id) = read(signature)?;
     static VERIFY: OnceLock<Secp256k1<VerifyOnly>> = OnceLock::new();
     let context = VERIFY.get_or_init(Secp256k1::verification_only);
     let recovery_id =

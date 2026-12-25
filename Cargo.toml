@@ -15,10 +15,19 @@ keywords = ["hyperliquid", "hyperevm", "perps", "trading", "sdk"]
 categories = ["api-bindings", "cryptography::cryptocurrencies", "wasm"]
 
 [workspace.dependencies]
-serde = { version = "1.0.229", features = ["derive"] }
-serde_json = "1.0.151"
+serde = { version = "1.0.230", features = ["derive"] }
+# 1.0.157: RUSTSEC-2026-0650, a nested raw value that overflows the stack.
+serde_json = "1.0.157"
 thiserror = "2.0.21"
-k256 = { version = "0.13.4", features = ["ecdsa"] }
+# Signs and recovers. 0.14 is on crypto-bigint 0.7, whose arithmetic takes the same time for every
+# secret; 0.5, under k256 0.13, does not on every target (RUSTSEC-2026-0387) and gets no fix.
+k256 = { version = "0.14.0", default-features = false, features = ["ecdsa", "precomputed-tables"] }
+# Not used directly: k256's precomputed tables need `std` here, and k256's own `std` would also
+# bring a random source that nothing uses and that wasm has to be given one of.
+primeorder = { version = "0.14.0", default-features = false, features = ["std"] }
+# Only for `address_of_public_key`, whose argument is this version's `VerifyingKey`. It never holds
+# a private key. Goes with 2.0.0.
+k256_0_13 = { package = "k256", version = "0.13.4", features = ["ecdsa"] }
 # `parallel` exposes the two-lane form of the ARMv8.2 path: two states for the price of one.
 keccak = { version = "0.2.2", features = ["parallel"] }
 zeroize = "1.9.0"
@@ -28,13 +37,19 @@ secp256k1 = { version = "0.31.1", default-features = false, features = ["std", "
 getrandom02 = { package = "getrandom", version = "0.2.17", features = ["js"] }
 
 reqwest = { version = "0.12.28", default-features = false, features = ["rustls-tls", "http2"] }
-tokio = { version = "1.53.1", default-features = false }
+tokio = { version = "1.53.3", default-features = false }
 tokio-tungstenite = { version = "0.29.0", features = ["rustls-tls-webpki-roots"] }
 futures-util = { version = "0.3.34", default-features = false, features = ["std", "sink"] }
 # The gRPC client's TLS on native targets: the same rustls (with ring) and roots reqwest and
 # tokio-tungstenite already bring, without ALPN.
 tokio-rustls = { version = "0.26.6", default-features = false, features = ["ring", "tls12"] }
-webpki-roots = "1.0.9"
+webpki-roots = "1.0.12"
+# Not used directly. They hold the TLS under reqwest and tokio-tungstenite at the first versions
+# without a known advisory, for every program that depends on this crate: rustls-webpki before
+# 0.103.16 accepts certificates under emSign intermediates whose private keys are public
+# (RUSTSEC-2026-0382).
+rustls = { version = "0.23.46", default-features = false }
+rustls-webpki = { version = "0.103.16", default-features = false }
 
 # Exact: the wasm-bindgen CLI and test runner must match.
 wasm-bindgen = "=0.2.129"
