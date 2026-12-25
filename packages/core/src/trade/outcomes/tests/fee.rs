@@ -23,6 +23,8 @@ fn an_outcome_fill_is_billed_off_the_spot_schedule_on_the_selling_side_only() {
     ] {
         assert_eq!(billed(&fees, side, crossed, Dec::ONE, dec(notional)), Some(dec(billed_at)), "{side:?} {notional}");
     }
+    let rebated = UserFees { user_spot_add_rate: dec("-0.00002"), ..fees.clone() };
+    assert_eq!(billed(&rebated, Side::Sell, false, Dec::ONE, dec("10000")), Some(Dec::ZERO), "no rebate on an outcome");
     let sell = Fill::read(
         &serde_json::from_str(
             r##"{"coin":"#12270","px":"0.5","sz":"200.0","side":"A","time":1,"startPosition":"200.0","dir":"Sell",

@@ -1,5 +1,5 @@
 {
-  "source": "Core to HyperEVM, a spot token sent to its system address, by spotSend for a separate (standard) account and by sendAsset from spot to spot for a pooled (unified or portfolio margin) one. Made by @nktkas/hyperliquid 0.33.2 itself, its own action functions with the key below, the nonce below and a transport that recorded the body; the run kept no digest. Each token id is the token index in hex.",
+  "source": "Core to HyperEVM, a spot token sent to its system address, by spotSend for a separate (standard) account and by sendAsset from spot to spot for a pooled (unified or portfolio margin) one. Made by @nktkas/hyperliquid 0.33.2 itself, its own action functions with the key below, the nonce below and a transport that recorded the body; the run kept no digest. Each token id is the token index in hex. The two USDC cases, made the same way with 0.33.3, carry the real token ids; mainnet took the same spotSend on 2026-12-24, and Circle's deposit wallet paid the ERC-20 out.",
   "key": "0x0123456789012345678901234567890123456789012345678901234567890123",
   "nonce": 1790412105001,
   "cases": [
@@ -102,6 +102,57 @@
       "signature": {
         "r": "0xa7334c6855d6bada4cfef08cb7830fe34bc732bacf5989337ca422a4abd1c5d5",
         "s": "0x69837989c3c20c09b548855107ed207114016afbad2fbb782808ce8810d75e96",
+        "v": 27
+      }
+    },
+    {
+      "name": "usdc by spotSend on mainnet",
+      "pooled": false,
+      "isTestnet": false,
+      "token": {
+        "name": "USDC",
+        "index": 0,
+        "tokenId": "0x6d1e7cde53ba9467b783cb7c530ce054"
+      },
+      "action": {
+        "type": "spotSend",
+        "signatureChainId": "0xa4b1",
+        "hyperliquidChain": "Mainnet",
+        "destination": "0x2000000000000000000000000000000000000000",
+        "token": "USDC:0x6d1e7cde53ba9467b783cb7c530ce054",
+        "amount": "40.01",
+        "time": 1790412105001
+      },
+      "signature": {
+        "r": "0x8f1b84c944d8859496155d3590ac0b0b03e787b09472a84145389d7473eeccd7",
+        "s": "0x7af28aefb32df0afd5ca520eb47b07a2f056cb173c590edb4f9b0af103e46090",
+        "v": 27
+      }
+    },
+    {
+      "name": "usdc by sendAsset on testnet",
+      "pooled": true,
+      "isTestnet": true,
+      "token": {
+        "name": "USDC",
+        "index": 0,
+        "tokenId": "0xeb62eee3685fc4c43992febcd9e75443"
+      },
+      "action": {
+        "type": "sendAsset",
+        "signatureChainId": "0x66eee",
+        "hyperliquidChain": "Testnet",
+        "destination": "0x2000000000000000000000000000000000000000",
+        "sourceDex": "spot",
+        "destinationDex": "spot",
+        "token": "USDC:0xeb62eee3685fc4c43992febcd9e75443",
+        "amount": "40.01",
+        "fromSubAccount": "",
+        "nonce": 1790412105001
+      },
+      "signature": {
+        "r": "0x9c88f304bed2aadcd4e07b8250727777a7e5e3aa9a6170943a46e1e359bac98e",
+        "s": "0x5e300aceb08d2b1a196d2af852f987ad2b00d5a717aee3f4c2932719e4bd2bba",
         "v": 27
       }
     }

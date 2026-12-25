@@ -23,17 +23,18 @@ pub struct SpotToken {
     pub token_id: String,
     /// The decimals Core counts it in.
     pub wei_decimals: u32,
-    /// Its ERC-20 on HyperEVM; `null` for a token with none, and for HYPE on
-    /// mainnet, which is HyperEVM's own coin.
+    /// Its contract on HyperEVM: its ERC-20, but for USDC, whose is Circle's deposit wallet
+    /// ([`deposit_wallet`](crate::transfer::evm_usdc::deposit_wallet)). `null` for a token with none,
+    /// and for HYPE on mainnet, which is HyperEVM's own coin.
     #[serde(default)]
     pub evm_contract: Option<EvmContract>,
 }
 
-/// A token's ERC-20 on HyperEVM. The venue spells this key in snake case.
+/// A token's contract on HyperEVM. The venue spells its second key in snake case.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
 #[non_exhaustive]
 pub struct EvmContract {
-    /// The ERC-20's address on HyperEVM.
+    /// The contract's address on HyperEVM.
     pub address: Address,
     /// Its decimals on HyperEVM less `weiDecimals`.
     #[serde(rename = "evm_extra_wei_decimals")]

@@ -4,7 +4,9 @@
 //! moves are L1 actions that recover to the account's key.
 
 use df_hyperliquid_core::client::ApiError;
-use df_hyperliquid_core::earn::lending::{self, Operation, all_reserve_states, borrowable, reserve_state, user_state};
+use df_hyperliquid_core::earn::lending::{
+    self, Operation, all_reserve_states, reserve_state, still_borrowable, user_state,
+};
 use df_hyperliquid_core::earn::staking::{
     self, MAINNET_DELEGATION_LOCK_MS, delegator_summary, staking as whole_stake, validator_summaries,
 };
@@ -203,7 +205,8 @@ async fn lending_supplies_hype_borrows_usdc_against_it_and_takes_its_usdc_back()
     let state = user_state(&client, me).await.unwrap();
     let ctx = lending::Ctx { network: Network::Mainnet, nonce: client.next_nonce() };
     client.send(&ctx.supply(150, dec("10"), &reserves).unwrap().action).await.unwrap();
-    let most = borrowable(&[(150, dec("10"))], &reserves, &state);
+    let ten = r#"{"tokenToState":[[150,{"supply":{"value":"10.0"}}]],"health":"healthy"}"#;
+    let most = still_borrowable(&reserves, &serde_json::from_str(ten).unwrap());
     assert_eq!(most, dec("542.8085"), "ten HYPE at 83.509 and a 0.65 loan to value");
     client.send(&ctx.borrow(0, dec("100"), &reserves).unwrap().action).await.unwrap();
     let usdc = reserve_state(&client, 0).await.unwrap();

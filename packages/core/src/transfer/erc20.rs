@@ -1,6 +1,6 @@
 //! The ERC-20 calls a bridge or a Core link needs: `transfer` (USDC into the
 //! Arbitrum bridge, a token back to Core through its system address),
-//! `balanceOf`, `approve`, `decimals` and `symbol`, and their answers.
+//! `balanceOf`, `approve`, `allowance`, `decimals` and `symbol`, and their answers.
 
 use crate::client::evm::abi::{self, AbiError, Token};
 use crate::client::evm::u256::{B256, U256};
@@ -12,6 +12,8 @@ pub const TRANSFER: [u8; 4] = [0xa9, 0x05, 0x9c, 0xbb];
 pub const BALANCE_OF: [u8; 4] = [0x70, 0xa0, 0x82, 0x31];
 /// `approve(address,uint256)`.
 pub const APPROVE: [u8; 4] = [0x09, 0x5e, 0xa7, 0xb3];
+/// `allowance(address,address)`: the owner, then the spender.
+pub const ALLOWANCE: [u8; 4] = [0xdd, 0x62, 0xed, 0x3e];
 /// `decimals()`.
 pub const DECIMALS: [u8; 4] = [0x31, 0x3c, 0xe5, 0x67];
 /// `symbol()`.
@@ -41,6 +43,13 @@ pub fn balance_of(owner: Address) -> Vec<u8> {
 #[must_use]
 pub fn approve(spender: Address, amount: U256) -> Vec<u8> {
     call(APPROVE, &[B256::from_address(spender).0, amount.to_be_bytes()])
+}
+
+/// `allowance(owner, spender)`: how much `spender` may still take; its answer reads with
+/// [`read_amount`].
+#[must_use]
+pub fn allowance(owner: Address, spender: Address) -> Vec<u8> {
+    call(ALLOWANCE, &[B256::from_address(owner).0, B256::from_address(spender).0])
 }
 
 /// `decimals()`; its answer reads with [`read_decimals`].

@@ -80,8 +80,8 @@ pub struct UserState {
     /// `[token index, position]` pairs; zero rows stay listed.
     #[serde(default)]
     pub token_to_state: Vec<(u32, Position)>,
-    /// The venue's word: `healthy`, `atRisk` (seen live on a portfolio-margin
-    /// account), or `liquidatable`.
+    /// The venue's word: `healthy`, `atRisk` (seen live on a portfolio-margin account),
+    /// `marketLiquidatable` or `backstopLiquidatable`, as `@nktkas/hyperliquid` 0.33.3 lists them.
     pub health: String,
     /// `null` while nothing is borrowed.
     #[serde(default)]
@@ -96,7 +96,7 @@ pub enum Risk {
     Safe,
     /// `atRisk`, or a word not seen yet: worth a warning.
     Near,
-    /// `liquidatable`.
+    /// `marketLiquidatable`, `backstopLiquidatable` or `liquidatable`.
     Liquidatable,
 }
 
@@ -133,13 +133,12 @@ impl UserState {
         self.health == "healthy"
     }
 
-    /// The venue's word as a [`Risk`]: any word other than `healthy` or
-    /// `liquidatable` reads as [`Risk::Near`].
+    /// The venue's word as a [`Risk`]: a word this build does not know reads as [`Risk::Near`].
     #[must_use]
     pub fn risk(&self) -> Risk {
         match self.health.as_str() {
             "healthy" => Risk::Safe,
-            "liquidatable" => Risk::Liquidatable,
+            "marketLiquidatable" | "backstopLiquidatable" | "liquidatable" => Risk::Liquidatable,
             _ => Risk::Near,
         }
     }

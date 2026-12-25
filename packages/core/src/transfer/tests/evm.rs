@@ -53,6 +53,8 @@ fn a_token_goes_home_as_a_transfer_to_its_system_address() {
     assert!(Linked::erc20(150, contract, 8, -2).to_core(dec("0.0000001")).is_err(), "finer than six places");
     assert!(token.to_core(dec("-1")).is_err());
     assert!(token.to_core(Dec::ZERO).is_err(), "nothing to move");
+    let usdc = Linked::erc20(0, fixtures::address("0x6b9e773128f453f5c2c60935ee2de2cbc5390a24"), 8, -2);
+    assert_eq!(usdc.to_core(dec("100")), Err(BadAmount::DepositWallet), "its contract is no ERC-20");
 }
 
 /// `0x2222...2222` for HYPE, `0x20`, zeros and the index for every other token; a person's

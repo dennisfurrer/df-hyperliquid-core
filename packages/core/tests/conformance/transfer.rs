@@ -5,7 +5,7 @@
 //! - `nktkas-0.33.2.json`: `@nktkas/hyperliquid` 0.33.2, every action on mainnet and on testnet.
 //! - `send_asset.json`: `agentSendAsset`, `@nktkas/hyperliquid` 0.33.1, signed by an agent
 //!   (Hardhat's first account).
-//! - `to_evm.json`: four recorded Core to HyperEVM cases.
+//! - `to_evm.json`: six Core to HyperEVM cases, USDC among them.
 
 use df_hyperliquid_core::account::{Keeping, LocalKey, Signers, recover};
 use df_hyperliquid_core::client::Network;
@@ -198,7 +198,7 @@ fn an_agent_moves_between_the_owner_s_balances_as_recorded() {
 
 /// The token each `to_evm.json` case crosses, with what the caller's spot meta
 /// says of it: HYPE is native on HyperEVM, UBTC is linked to an ERC-20 with two
-/// fewer decimals (mainnet `spotMeta`, 2026-10-08).
+/// fewer decimals (mainnet `spotMeta`, 2026-10-08), and USDC to Circle's deposit wallet.
 fn crossing(case: &Json) -> SpotToken {
     let token = case.get("token").unwrap();
     let name = text(token, "name");
@@ -207,6 +207,10 @@ fn crossing(case: &Json) -> SpotToken {
         "UBTC" => (
             10,
             serde_json::json!({ "address": "0x9fdbda0a5e284c32744d2f17ee5c74b284993463", "evm_extra_wei_decimals": -2 }),
+        ),
+        "USDC" => (
+            8,
+            serde_json::json!({ "address": "0x6b9e773128f453f5c2c60935ee2de2cbc5390a24", "evm_extra_wei_decimals": -2 }),
         ),
         other => panic!("no such token {other}"),
     };
@@ -228,8 +232,8 @@ fn a_pooled_account_crosses_to_hyperevm_by_send_asset_and_a_separate_one_by_spot
     let key = LocalKey::from_hex(text(&file, "key")).unwrap();
     let nonce = file.get("nonce").and_then(Json::as_u64).unwrap();
     let cases = file.get("cases").and_then(Json::as_array).unwrap();
-    assert_eq!(cases.len(), 4);
-    assert_eq!(cases.iter().filter(|case| network(case) == Network::Testnet).count(), 2);
+    assert_eq!(cases.len(), 6);
+    assert_eq!(cases.iter().filter(|case| network(case) == Network::Testnet).count(), 3);
     for case in cases {
         let name = text(case, "name");
         let network = network(case);
@@ -241,6 +245,7 @@ fn a_pooled_account_crosses_to_hyperevm_by_send_asset_and_a_separate_one_by_spot
         let token = crossing(case);
         let typed = match token.name.as_str() {
             "HYPE" => amount("1.25"),
+            "USDC" => amount("40.01"),
             _ => amount("0.001"),
         };
         let ctx = Ctx { network, account: address(OWN), keeping, nonce };

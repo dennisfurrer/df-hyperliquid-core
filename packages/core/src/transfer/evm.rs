@@ -1,11 +1,13 @@
 //! HyperCore and HyperEVM, linked. A linked spot token crosses between Core and EVM spot through
 //! its system address: `0x2222...2222` for HYPE, `0x20`, zeros and the token index for any other.
 //! Core to EVM is a `spotSend` or `sendAsset` to [`Linked::system`]; EVM to Core is a HyperEVM
-//! transaction to the same address ([`Linked::to_core`]). A send to a system address leaves Core
-//! rather than reaching a person, so a transfer checks for them. `sendToEvmWithData` sends a linked
+//! transaction to the same address ([`Linked::to_core`]), but for USDC, which comes back through
+//! Circle's deposit wallet ([`usdc_to_core`](crate::transfer::usdc_to_core)). A send to a system address
+//! leaves Core rather than reaching a person, so a transfer checks for them. `sendToEvmWithData` sends a linked
 //! token to its contract with a payload, for contracts that take `coreReceiveWithData`.
 
 use crate::account::{ActionKind, Signers};
+use crate::client::USDC_INDEX;
 use crate::client::evm::tx::Call;
 use crate::client::evm::u256::{BadAmount, NATIVE_DECIMALS, U256};
 use crate::transfer::erc20;
@@ -53,7 +55,7 @@ pub fn system_token(address: Address) -> Option<u64> {
 pub struct Linked {
     /// The token's index in `spotMeta`.
     pub index: u64,
-    /// The ERC-20; `None` for HYPE, which is the chain's native coin.
+    /// The ERC-20, or Circle's deposit wallet for USDC; `None` for HYPE, the chain's native coin.
     pub contract: Option<Address>,
     /// The decimals Core counts the token in (`spotMeta`'s `weiDecimals`).
     pub wei_decimals: u32,
@@ -102,8 +104,12 @@ impl Linked {
 
     /// The HyperEVM call that sends `amount` back to Core: HYPE as a plain value transfer, any
     /// other token as an ERC-20 `transfer` to the system address. Exact, positive, and no finer
-    /// than [`Linked::core_places`].
+    /// than [`Linked::core_places`]. Refused for USDC: its contract in `spotMeta` is a deposit wallet
+    /// whose `transfer` is the venue's alone ([`usdc_to_core`](crate::transfer::usdc_to_core)).
     pub fn to_core(&self, amount: Dec) -> Result<Call, BadAmount> {
+        if self.contract.is_some() && self.index == u64::from(USDC_INDEX) {
+            return Err(BadAmount::DepositWallet);
+        }
         let places = self.core_places().ok_or(BadAmount::TooLarge)?;
         let decimals = self.evm_decimals().ok_or(BadAmount::TooLarge)?;
         if !amount.is_positive() {

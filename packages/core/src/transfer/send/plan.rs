@@ -112,7 +112,8 @@ pub enum Refused {
     /// The token, by name, has no ERC-20 on HyperEVM.
     #[error("{0} has no token on HyperEVM to cross to")]
     NotLinked(String),
-    /// No vector covers USDC crossing to HyperEVM, so it is refused.
+    /// No longer given: USDC crosses to HyperEVM like any linked token, through Circle's deposit wallet.
+    #[deprecated(since = "1.1.0", note = "`Ctx::to_evm` plans USDC too")]
     #[error("USDC does not cross to HyperEVM here")]
     Usdc,
     /// The amount has more places than the balance it moves counts.
@@ -188,9 +189,6 @@ impl Ctx {
     /// Core to HyperEVM: the token to its system address, arriving at the same address on HyperEVM.
     /// The way back is [`crate::transfer::evm::Linked::to_core`].
     pub fn to_evm(&self, token: &SpotToken, amount: Amount) -> Result<Plan<SpotOut>, Refused> {
-        if token.index == USDC_INDEX {
-            return Err(Refused::Usdc);
-        }
         let most = token.crossing_places(self.network).ok_or_else(|| Refused::NotLinked(token.name.clone()))?;
         let value = places(&amount, most)?;
         let effect = Effect { balance: Balance::Spot(token.index), change: Change::DownAtLeast(value) };

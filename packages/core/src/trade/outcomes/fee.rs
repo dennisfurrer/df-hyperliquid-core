@@ -1,7 +1,7 @@
 //! What an outcome fill is billed, from the account's `userFees` ([`UserFees`]): the spot rate
 //! (rested or crossed) times `scale + max(scale, 1)` times one less any referral discount, against
-//! notional, and on the selling side only. No endpoint reports what a deployer earned, so
-//! [`deployer_share`] is an estimate.
+//! notional, and on the selling side only. Outcomes pay no rebate: a maker whose spot rate is one
+//! pays nothing. No endpoint reports what a deployer earned, so [`deployer_share`] is an estimate.
 
 use crate::account::UserFees;
 use crate::account::holdings::outcomes::Fill;
@@ -24,12 +24,12 @@ pub fn deployer_share(fee: Dec, scale: Dec) -> Option<Dec> {
 }
 
 /// The rate a fill on an outcome of fee scale `scale` is billed at, had it been billed: the
-/// rested or the crossed spot rate.
+/// rested or the crossed spot rate, and zero where that is a rebate.
 #[must_use]
 pub fn rate(fees: &UserFees, crossed: bool, scale: Dec) -> Option<Dec> {
     let base = if crossed { fees.user_spot_cross_rate } else { fees.user_spot_add_rate };
     let kept = Dec::ONE.checked_sub(fees.active_referral_discount)?;
-    base.checked_mul(multiplier(scale)?)?.checked_mul(kept)
+    base.max(Dec::ZERO).checked_mul(multiplier(scale)?)?.checked_mul(kept)
 }
 
 /// What a fill of `notional` is billed: nothing on a buy, the rate times the notional on a sell.

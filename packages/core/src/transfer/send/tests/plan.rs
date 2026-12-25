@@ -120,6 +120,10 @@ fn each_move_changes_one_balance_by_its_amount() {
             pooled.to_evm(&token(Network::Mainnet, "USDT0"), amount("1.000001")).unwrap().effect,
             effect(Balance::Spot(268), Change::DownAtLeast(dec("1.000001"))),
         ),
+        (
+            apart.to_evm(&usdc, amount("40.01")).unwrap().effect,
+            effect(Balance::Spot(0), Change::DownAtLeast(dec("40.01"))),
+        ),
         (between.effect, effect(main(), Change::Down(dec("12.345678")))),
         (
             testnet.between(SPOT_DEX, "xyz", &usdc, amount("1")).unwrap().effect,
@@ -179,8 +183,8 @@ fn every_move_the_venue_would_refuse_or_round_is_refused_before_it_is_signed() {
         (apart.withdraw(address(OWN), fine()).map(drop), too_fine.clone()),
         (apart.class_transfer(fine(), true).map(drop), too_fine.clone()),
         (apart.between(SPOT_DEX, PERP_DEX, &usdc, fine()).map(drop), too_fine.clone()),
-        (pooled.to_evm(&usdt0, fine()).map(drop), too_fine),
-        (apart.to_evm(&usdc, amount("1")).map(drop), Refused::Usdc),
+        (pooled.to_evm(&usdt0, fine()).map(drop), too_fine.clone()),
+        (apart.to_evm(&usdc, fine()).map(drop), too_fine.clone()),
         (
             ctx(Network::Testnet, Keeping::Apart).to_evm(&token(Network::Testnet, "ALERTT"), amount("1")).map(drop),
             Refused::NotLinked("ALERTT".to_owned()),

@@ -46,7 +46,6 @@ struct Spot {
 struct Balance {
     token: u32,
     total: Dec,
-    hold: Dec,
 }
 
 fn portfolio() -> Portfolio {
@@ -114,45 +113,68 @@ fn a_reserve_values_collateral_and_says_what_it_can_still_lend() {
     assert!(reserve(&testnet, 150).is_none(), "and 150 is no reserve there");
 }
 
-/// Each held token's free amount at its oracle price and loan to value, less
-/// what is owed, at most what USDC's reserve holds and the user cap.
-#[test]
-fn what_can_still_be_borrowed() {
-    let owes = |usdc: &str| -> UserState {
-        serde_json::from_str(&format!(
-            r#"{{"tokenToState":[[0,{{"borrow":{{"basis":"{usdc}","value":"{usdc}"}},"supply":{{"basis":"0.0","value":"0.0"}}}}]],"health":"healthy","healthFactor":null}}"#
-        ))
-        .unwrap()
-    };
-    let mainnet = reserves(Network::Mainnet);
-    assert_eq!(borrowable(&[(150, dec("10"))], &mainnet, &owes("25")), dec("517.8085"));
-    assert_eq!(
-        borrowable(&[(150, dec("10")), (0, dec("1000"))], &mainnet, &owes("0")),
-        dec("542.8085"),
-        "USDC backs nothing"
-    );
-    assert_eq!(borrowable(&[(150, dec("10"))], &mainnet, &owes("600")), Dec::ZERO, "owing more than it backs");
-    assert_eq!(borrowable(&[(150, dec("1000000000"))], &mainnet, &owes("0")), USER_BORROW_CAP, "the user cap");
-    let testnet = reserves(Network::Testnet);
-    assert_eq!(borrowable(&[(1105, dec("2"))], &testnet, &owes("0")), dec("90.51315"));
-    assert_eq!(borrowable(&[(150, dec("2"))], &testnet, &owes("0")), Dec::ZERO, "testnet's 150 backs nothing");
-
-    // The portfolio-margin account: everything it holds is held against, so nothing more.
-    let portfolio = portfolio();
-    let held: Vec<(u32, Dec)> = portfolio
-        .spot_clearinghouse_state
-        .balances
-        .iter()
-        .map(|line| (line.token, line.total.checked_sub(line.hold).unwrap()))
-        .collect();
-    assert_eq!(
-        borrowable(&held, &portfolio.all_borrow_lend_reserve_states, &portfolio.borrow_lend_user_state),
-        Dec::ZERO
-    );
+/// An account's lending state: `supplied` of `token`, and `usdc` owed.
+fn lending(token: u32, supplied: &str, usdc: &str, health: &str) -> UserState {
+    serde_json::from_str(&format!(
+        r#"{{"tokenToState":[[0,{{"borrow":{{"basis":"{usdc}","value":"{usdc}"}},"supply":{{"basis":"0.0","value":"0.0"}}}}],[{token},{{"borrow":{{"basis":"0.0","value":"0.0"}},"supply":{{"basis":"{supplied}","value":"{supplied}"}}}}]],"health":"{health}","healthFactor":null}}"#
+    ))
+    .unwrap()
 }
 
-/// `healthy` is safe, `liquidatable` is liquidatable, and anything else (the
-/// live `atRisk`) is near.
+/// What is supplied at its oracle price and loan to value, less what is owed, at most what USDC's
+/// reserve holds and the caps leave.
+#[test]
+fn what_can_still_be_borrowed() {
+    let mainnet = reserves(Network::Mainnet);
+    let left = |supplied: &str, owed: &str| still_borrowable(&mainnet, &lending(150, supplied, owed, "healthy"));
+    assert_eq!(left("10", "0"), dec("542.8085"));
+    assert_eq!(left("10", "25"), dec("517.8085"));
+    assert_eq!(left("10", "600"), Dec::ZERO, "owing more than it backs");
+    assert_eq!(left("1000000000", "0"), USER_BORROW_CAP, "the user cap");
+    assert_eq!(left("1000000000", "49000000"), dec("1000000"), "of which what it owes already is used");
+    let usdc = still_borrowable(&mainnet, &lending(0, "1000", "0", "healthy"));
+    assert_eq!(usdc, Dec::ZERO, "USDC backs nothing");
+    let testnet = reserves(Network::Testnet);
+    assert_eq!(still_borrowable(&testnet, &lending(1105, "2", "0", "healthy")), dec("90.51315"));
+    assert_eq!(
+        still_borrowable(&testnet, &lending(150, "2", "0", "healthy")),
+        Dec::ZERO,
+        "testnet's 150 is no reserve"
+    );
+    for word in ["marketLiquidatable", "backstopLiquidatable"] {
+        assert_eq!(still_borrowable(&mainnet, &lending(150, "10", "25", word)), Dec::ZERO, "{word}");
+    }
+
+    // The docs' example: 100 HYPE at $40 and 0.65 back 2600 USDC, of which 2000 is borrowed.
+    let at = |mut reserves: Vec<(u32, ReserveState)>, px: &str| {
+        reserves.iter_mut().filter(|(token, _)| *token == 150).for_each(|(_, hype)| hype.oracle_px = dec(px));
+        reserves
+    };
+    let forty = at(mainnet.clone(), "40");
+    let example = lending(150, "100", "2000", "healthy");
+    assert_eq!(still_borrowable(&forty, &example), dec("600"));
+    #[allow(deprecated)]
+    let as_before = borrowable(&[(150, dec("5"))], &forty, &example);
+    assert_eq!(as_before, dec("600"), "what is only held in spot backs nothing");
+
+    // The portfolio-margin account was read two days after the reserves, when HYPE was near 86.6 by its
+    // health factor: 0.9946 of what it owes, so nothing more.
+    let Portfolio { borrow_lend_user_state: state, all_borrow_lend_reserve_states: reserves, .. } = portfolio();
+    assert_eq!(still_borrowable(&reserves, &state), dec("5.7847209891075"), "at 89.785");
+    assert_eq!(still_borrowable(&at(reserves, "86.63"), &state), Dec::ZERO);
+}
+
+/// The portfolio-margin account's holdings are listed as supplied, so they are its collateral.
+#[test]
+fn a_portfolio_margin_account_s_balance_is_its_supply() {
+    let portfolio = portfolio();
+    for line in portfolio.spot_clearinghouse_state.balances.iter().filter(|line| line.token == 150) {
+        assert_eq!(line.total, portfolio.borrow_lend_user_state.supplied(150));
+    }
+}
+
+/// `healthy` is safe, each liquidatable word is liquidatable, and anything else (the live `atRisk`)
+/// is near.
 #[test]
 fn health_reads_as_a_risk() {
     let state = portfolio().borrow_lend_user_state;
@@ -165,7 +187,13 @@ fn health_reads_as_a_risk() {
     assert_eq!(state.positions().count(), 2);
     let owed = state.position(0).unwrap().borrow;
     assert_eq!(owed.interest(), Some(dec("0.00064406")), "owed now less what was borrowed");
-    for (word, risk) in [("healthy", Risk::Safe), ("liquidatable", Risk::Liquidatable), ("somethingNew", Risk::Near)] {
+    for (word, risk) in [
+        ("healthy", Risk::Safe),
+        ("marketLiquidatable", Risk::Liquidatable),
+        ("backstopLiquidatable", Risk::Liquidatable),
+        ("liquidatable", Risk::Liquidatable),
+        ("somethingNew", Risk::Near),
+    ] {
         let state: UserState =
             serde_json::from_str(&format!(r#"{{"tokenToState":[],"health":"{word}","healthFactor":null}}"#)).unwrap();
         assert_eq!(state.risk(), risk, "{word}");

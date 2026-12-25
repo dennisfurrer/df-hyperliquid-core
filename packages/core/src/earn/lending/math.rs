@@ -18,8 +18,11 @@ pub const RATE_PLACES: u32 = 10;
 /// future liquidations": a tenth.
 pub const PROTOCOL_SHARE: Dec = Dec::lit::<1>(1);
 
-/// The most USDC one account may borrow: the docs' user borrow cap.
+/// The most USDC one account may owe: the docs' user borrow cap.
 pub const USER_BORROW_CAP: Dec = Dec::from_int(50_000_000);
+
+/// The most USDC every account together may owe: the docs' global borrow cap.
+pub const GLOBAL_BORROW_CAP: Dec = Dec::from_int(500_000_000);
 
 /// The borrow rate's floor, 5% a year.
 const BASE_RATE: Dec = Dec::lit::<2>(5);
@@ -94,28 +97,42 @@ fn ratio(part: Dec, whole: Dec) -> Option<Dec> {
     part.checked_div(whole, RATE_PLACES, Round::Nearest)
 }
 
-/// What an account can still borrow, in USDC: each held token's free amount
-/// (`held`, by index: a spot balance less its hold) at its oracle price and
-/// loan to value, less everything owed at its oracle price, at most what
-/// USDC's reserve can lend and [`USER_BORROW_CAP`]. Nothing once the venue
-/// calls the account liquidatable. A caller holding the spot state should also
-/// cap it at USDC's `tokenToAvailableAfterMaintenance`.
+/// What an account can still borrow, in USDC: what it has supplied at each token's oracle price and
+/// loan to value, less everything it owes, and no more than USDC's reserve can lend and the two caps
+/// leave ([`USER_BORROW_CAP`], [`GLOBAL_BORROW_CAP`]). Nothing once the venue calls the account
+/// liquidatable. A token held in spot backs nothing until it is supplied; a portfolio-margin account's
+/// holdings are supplied as they are. A caller holding the spot state should also cap it at USDC's
+/// `tokenToAvailableAfterMaintenance`.
 #[must_use]
-pub fn borrowable(held: &[(u32, Dec)], reserves: &[(u32, ReserveState)], state: &UserState) -> Dec {
+pub fn still_borrowable(reserves: &[(u32, ReserveState)], state: &UserState) -> Dec {
     let Some(usdc) = reserve(reserves, USDC_INDEX) else { return Dec::ZERO };
     if state.risk() == Risk::Liquidatable {
         return Dec::ZERO;
     }
-    let backed = held
-        .iter()
-        .filter(|(token, free)| *token != USDC_INDEX && free.is_positive())
-        .filter_map(|(token, free)| reserve(reserves, *token)?.backing(*free))
-        .fold(Dec::ZERO, |sum, backing| sum.checked_add(backing).unwrap_or(sum));
+    let sum = |sum: Dec, value: Dec| sum.checked_add(value).unwrap_or(sum);
+    let backed = state
+        .positions()
+        .filter_map(|(token, position)| reserve(reserves, token)?.backing(position.supply.value))
+        .fold(Dec::ZERO, sum);
     let owed = state
         .positions()
         .filter_map(|(token, position)| reserve(reserves, token)?.value_of(position.borrow.value))
-        .fold(Dec::ZERO, |sum, value| sum.checked_add(value).unwrap_or(sum));
-    backed.checked_sub(owed).unwrap_or(Dec::ZERO).min(usdc.lendable()).min(USER_BORROW_CAP).max(Dec::ZERO)
+        .fold(Dec::ZERO, sum);
+    let left = |cap: Dec, borrowed: Dec| cap.checked_sub(borrowed).unwrap_or(Dec::ZERO);
+    left(backed, owed)
+        .min(usdc.lendable())
+        .min(left(USER_BORROW_CAP, state.borrowed(USDC_INDEX)))
+        .min(left(GLOBAL_BORROW_CAP, usdc.total_borrowed))
+        .max(Dec::ZERO)
+}
+
+/// [`still_borrowable`]. `held` changes nothing: what an account holds in spot backs no borrow until
+/// it is supplied. It used to be counted in place of what is supplied.
+#[deprecated(since = "1.1.0", note = "a held token backs nothing until it is supplied: use `still_borrowable`")]
+#[must_use]
+pub fn borrowable(held: &[(u32, Dec)], reserves: &[(u32, ReserveState)], state: &UserState) -> Dec {
+    let _ = held;
+    still_borrowable(reserves, state)
 }
 
 #[cfg(test)]

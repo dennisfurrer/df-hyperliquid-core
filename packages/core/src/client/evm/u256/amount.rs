@@ -26,6 +26,9 @@ pub enum BadAmount {
     /// The amount does not fit the integer it is counted in: 127 bits for a [`Dec`], 256 bits for wei.
     #[error("the amount is larger than this conversion can count")]
     TooLarge,
+    /// USDC, which no ERC-20 `transfer` brings back to Core.
+    #[error("USDC goes back to Core through Circle's deposit wallet: `transfer::usdc_to_core` makes the two calls")]
+    DepositWallet,
     /// A token counted in more than eighteen places, and an amount that needs
     /// them: a [`Dec`] keeps eighteen.
     #[error("{amount} at {decimals} decimals needs more places than a Dec keeps")]

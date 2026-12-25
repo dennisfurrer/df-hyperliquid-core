@@ -1,5 +1,5 @@
-//! Scale orders: resting limits evenly spaced between two prices, the size split evenly between
-//! them, in one action.
+//! Scale orders: resting limits evenly spaced between two prices, the size split between them as
+//! evenly as its lots allow, in one action.
 
 use crate::trade::builder::BuilderSetting;
 use crate::trade::error::TradeError;
@@ -15,8 +15,9 @@ pub const LEAST_LEVELS: u32 = 2;
 /// The most levels a scale has.
 pub const MOST_LEVELS: u32 = 50;
 
-/// A scale: `levels` resting orders evenly spaced from `from` to `to`, the
-/// size split evenly between them.
+/// A scale: `levels` resting orders evenly spaced from `from` to `to`, the size split
+/// between them. What does not divide goes a lot at a time to the first levels, so the
+/// orders add up to the size, cut to the asset's size decimals.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Scale {
     /// Buy or sell.
@@ -60,8 +61,12 @@ pub fn scale(market: &Market, intent: &Scale, builder: Option<&BuilderSetting>) 
     let from = positive(intent.from, "a from price")?;
     let to = positive(intent.to, "a to price")?;
     let count = Dec::from_int(i64::from(levels));
-    let raw = total.checked_div(count, 12, Round::Down).ok_or(Refusal::Trade(TradeError::NoSize(total)))?;
+    let no_size = || Refusal::Trade(TradeError::NoSize(total));
+    let raw = total.checked_div(count, 12, Round::Down).ok_or_else(no_size)?;
     let each = grid.size(raw).ok_or(Refusal::Trade(TradeError::NoSize(raw)))?;
+    let lot = Dec::new(1, grid.sz_decimals()).ok_or_else(no_size)?;
+    let mut left =
+        grid.size(total).and_then(|total| total.checked_sub(each.checked_mul(count)?)).ok_or_else(no_size)?;
     let span = to.checked_sub(from).ok_or(Refusal::Trade(TradeError::NoPrice(to)))?;
     let step = span
         .checked_div(Dec::from_int(i64::from(levels - 1)), 12, Round::Down)
@@ -76,8 +81,11 @@ pub fn scale(market: &Market, intent: &Scale, builder: Option<&BuilderSetting>) 
                 .ok_or(Refusal::Trade(TradeError::NoPrice(from)))?,
         };
         let price = limit_on(grid, raw, intent.side, "a level's price")?;
-        at_least(each, price, MINIMUM_ORDER_VALUE)?;
-        let order = Order::limit(market.asset(), intent.side, price, each, intent.tif);
+        let more = left.min(lot);
+        left = left.checked_sub(more).ok_or_else(no_size)?;
+        let size = each.checked_add(more).ok_or_else(no_size)?;
+        at_least(size, price, MINIMUM_ORDER_VALUE)?;
+        let order = Order::limit(market.asset(), intent.side, price, size, intent.tif);
         orders.push(match intent.reduce_only {
             true => order.reduce_only(),
             false => order,
