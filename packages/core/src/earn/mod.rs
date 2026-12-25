@@ -1,5 +1,6 @@
-//! Staking, vaults, lending and running a validator.
+//! Staking, vaults, lending, running a validator and what validators vote on.
 pub mod lending;
 pub mod staking;
 pub mod validator;
 pub mod vaults;
+pub mod votes;

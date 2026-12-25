@@ -2,6 +2,8 @@
 //! by line and column.
 
 use crate::utils::json::Json;
+use serde::{Deserialize, Deserializer, de};
+use serde_json::value::RawValue;
 
 /// Where the text stopped being JSON, counted from one as an editor counts.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
@@ -14,6 +16,15 @@ pub struct BadJson {
     pub column: usize,
     /// What was wrong there.
     pub message: String,
+}
+
+/// As written, keys in order and every digit kept. Only through `serde_json`, which alone hands over a
+/// value's own text.
+impl<'de> Deserialize<'de> for Json {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let raw = Box::<RawValue>::deserialize(deserializer)?;
+        Json::parse(raw.get()).map_err(de::Error::custom)
+    }
 }
 
 impl Json {

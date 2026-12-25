@@ -160,7 +160,7 @@ fn the_remaining_variants_carry_their_fields_in_the_docs_order() {
 
 #[test]
 fn every_kind_names_its_own_variant_once() {
-    let names: std::collections::BTreeSet<&str> = PerpKind::ALL.iter().map(|kind| kind.wire()).collect();
-    assert_eq!(names.len(), PerpKind::ALL.len());
+    let names: std::collections::BTreeSet<&str> = PerpKind::all().iter().map(|kind| kind.wire()).collect();
+    assert_eq!(names.len(), PerpKind::all().len());
     assert_eq!(PerpDeploy::DisableDex(xyz()).kind(), PerpKind::DisableDex);
 }

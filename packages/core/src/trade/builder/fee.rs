@@ -1,6 +1,7 @@
 //! A builder's fee in tenths of a basis point, as an order's `f` and `maxBuilderFee` count it (10
 //! is 1 basis point). `approveBuilderFee` names the same figure as a percent.
 
+use crate::trade::builder::share::{BadShares, Shares, SubBuilder};
 use crate::utils::dec::{Dec, Round};
 use crate::utils::sign::Map;
 use crate::utils::{Address, AssetKind};
@@ -77,12 +78,13 @@ impl fmt::Display for BuilderFee {
     }
 }
 
-/// Who routed the order and what it takes: `{b, f}`, the address lowercase,
-/// the fee in tenths of a basis point.
+/// Who routed the order, what it takes and who it shares that with: `{b, f, s}`, the addresses
+/// lowercase, the fee in tenths of a basis point.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Builder {
     address: Address,
     fee: BuilderFee,
+    shares: Shares,
 }
 
 impl Builder {
@@ -90,7 +92,14 @@ impl Builder {
     /// (`approveBuilderFee`), or the venue refuses the order.
     #[must_use]
     pub const fn new(address: Address, fee: BuilderFee) -> Builder {
-        Builder { address, fee }
+        Builder { address, fee, shares: Shares::NONE }
+    }
+
+    /// Splits the fee with `shares`, at most five accounts, and keeps the rest. The account trading
+    /// approves the builder alone, not them.
+    pub fn sharing(mut self, shares: &[SubBuilder]) -> Result<Builder, BadShares> {
+        self.shares = Shares::new(shares)?;
+        Ok(self)
     }
 
     /// `b`: the builder's address.
@@ -105,10 +114,20 @@ impl Builder {
         self.fee
     }
 
-    /// `{b, f}`, as an `order` action carries it.
+    /// `s`: who it splits the fee with, in the order given.
+    pub fn shares(&self) -> impl Iterator<Item = SubBuilder> + '_ {
+        self.shares.iter()
+    }
+
+    pub(super) const fn with_shares(mut self, shares: Shares) -> Builder {
+        self.shares = shares;
+        self
+    }
+
+    /// `{b, f}`, as an `order` action carries it, with `s` last when the fee is shared.
     #[must_use]
     pub fn wire(&self) -> Map {
-        Map::new().put("b", self.address.to_hex()).put("f", self.fee.tenths())
+        Map::new().put("b", self.address.to_hex()).put("f", self.fee.tenths()).put_some("s", self.shares.wire())
     }
 }
 

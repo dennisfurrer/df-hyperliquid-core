@@ -5,7 +5,7 @@ use crate::utils::{Asset, Dec};
 
 use super::*;
 use crate::trade::manage::{BatchModify, Cancel, CancelByCloid, Modify, Noop, OrderRef, ScheduleCancel};
-use crate::trade::margin::{MarginMode, UpdateIsolatedMargin, UpdateLeverage};
+use crate::trade::margin::{MarginMode, TopUpIsolatedOnlyMargin, UpdateIsolatedMargin, UpdateLeverage};
 use crate::trade::orders::{Cloid, Order, PlaceOrder, Side, Tif, Tpsl, Twap, TwapCancel};
 
 fn limit() -> Order {
@@ -17,7 +17,7 @@ fn limit() -> Order {
 #[test]
 fn each_action_keeps_its_own_wire_type_and_count_of_statuses() {
     let twice = vec![(Asset::from_id(0), 1), (Asset::from_id(0), 2)];
-    let cases: [(TradeAction, &str, Option<usize>); 11] = [
+    let cases: [(TradeAction, &str, Option<usize>); 12] = [
         (PlaceOrder::new(vec![limit(), limit()]).into(), "order", Some(2)),
         (Cancel::new(twice).into(), "cancel", Some(2)),
         (CancelByCloid::one(Asset::from_id(0), Cloid::from_u128(7)).into(), "cancelByCloid", Some(1)),
@@ -31,6 +31,7 @@ fn each_action_keeps_its_own_wire_type_and_count_of_statuses() {
             "updateIsolatedMargin",
             None,
         ),
+        (TopUpIsolatedOnlyMargin::new(Asset::from_id(0), Dec::ONE).unwrap().into(), "topUpIsolatedOnlyMargin", None),
         (ScheduleCancel::disarm().into(), "scheduleCancel", None),
         (Noop.into(), "noop", None),
     ];

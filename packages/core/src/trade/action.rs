@@ -4,7 +4,7 @@
 use crate::trade::manage::{BatchModify, Modify};
 use crate::trade::manage::{Cancel, CancelByCloid};
 use crate::trade::manage::{Noop, ScheduleCancel};
-use crate::trade::margin::{UpdateIsolatedMargin, UpdateLeverage};
+use crate::trade::margin::{TopUpIsolatedOnlyMargin, UpdateIsolatedMargin, UpdateLeverage};
 use crate::trade::orders::{PlaceOrder, TrailingStop};
 use crate::trade::orders::{Twap, TwapCancel};
 use crate::utils::sign::{L1Action, Map};
@@ -31,6 +31,8 @@ pub enum TradeAction {
     Leverage(UpdateLeverage),
     /// `updateIsolatedMargin`: USDC moved into or out of an isolated position.
     Margin(UpdateIsolatedMargin),
+    /// `topUpIsolatedOnlyMargin`: an isolated position brought to a leverage.
+    TopUp(TopUpIsolatedOnlyMargin),
     /// `scheduleCancel`: the dead man's switch armed or disarmed.
     ScheduleCancel(ScheduleCancel),
     /// `noop`: a nonce spent so an order signed with it never lands.
@@ -53,6 +55,7 @@ impl TradeAction {
             TradeAction::TwapCancel(_) => "twapCancel",
             TradeAction::Leverage(_) => "updateLeverage",
             TradeAction::Margin(_) => "updateIsolatedMargin",
+            TradeAction::TopUp(_) => "topUpIsolatedOnlyMargin",
             TradeAction::ScheduleCancel(_) => "scheduleCancel",
             TradeAction::Noop(_) => "noop",
             TradeAction::TrailingStop(_) => "trailingStop",
@@ -85,6 +88,7 @@ impl L1Action for TradeAction {
             TradeAction::TwapCancel(action) => action.action(),
             TradeAction::Leverage(action) => action.action(),
             TradeAction::Margin(action) => action.action(),
+            TradeAction::TopUp(action) => action.action(),
             TradeAction::ScheduleCancel(action) => action.action(),
             TradeAction::Noop(action) => action.action(),
             TradeAction::TrailingStop(action) => action.action(),
@@ -112,6 +116,7 @@ from! {
     TwapCancel => TwapCancel,
     UpdateLeverage => Leverage,
     UpdateIsolatedMargin => Margin,
+    TopUpIsolatedOnlyMargin => TopUp,
     ScheduleCancel => ScheduleCancel,
     Noop => Noop,
     TrailingStop => TrailingStop,

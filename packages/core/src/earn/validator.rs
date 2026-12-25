@@ -19,7 +19,7 @@ fn node_ip(ip: IpAddr) -> Map {
 pub struct ValidatorProfile {
     /// The validator node's IP address. Give an IPv4 address: Hyperliquid's node refuses the
     /// action with `422 Failed to deserialize` when this is IPv6, including an IPv4-mapped one
-    /// (checked on testnet 2026-11-24 by `just testnet`). The type stays `IpAddr` until 0.2.
+    /// (checked on testnet 2026-11-24 by `just testnet`). The type stays `IpAddr` until 2.0.
     pub node_ip: IpAddr,
     /// The validator's name.
     pub name: String,

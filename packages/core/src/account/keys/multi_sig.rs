@@ -4,11 +4,13 @@
 //! 0.33.3 writes it, the addresses lowercase and sorted as the venue's Python SDK sorts them. Once
 //! converted, every action of the account must be sent through multi-sig, a change of signers or a
 //! conversion back included: [`MultiSig`](crate::utils::sign::MultiSig) wraps both kinds of action.
-//! `userToMultiSigSigners` reads who an account's signers are now.
+//! [`multi_sig_signers`] reads who an account's signers are now.
 
 use crate::account::{ActionKind, Signers};
+use crate::client::{ApiError, Transport, info, user_request};
 use crate::utils::sign::{Field, NonceKey, UserAction, UserSigned};
 use crate::utils::{Address, Json};
+use serde::Deserialize;
 
 /// The most signers a multi-sig account may have.
 pub const MOST_SIGNERS: usize = 10;
@@ -83,6 +85,28 @@ impl UserAction for ConvertToMultiSigUser {
         )
         .field("signers", Field::String(&self.signers))
     }
+}
+
+/// `{"type":"userToMultiSigSigners","user":..}`.
+#[must_use]
+pub fn multi_sig_signers_request(user: Address) -> String {
+    user_request("userToMultiSigSigners", user)
+}
+
+/// Who signs for `user`; `None` for an account that is not multi-sig.
+pub async fn multi_sig_signers(transport: &impl Transport, user: Address) -> Result<Option<MultiSigSigners>, ApiError> {
+    info(transport, multi_sig_signers_request(user)).await
+}
+
+/// Who may sign for a multi-sig account, and how many of them an action takes.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[non_exhaustive]
+pub struct MultiSigSigners {
+    /// The accounts that may sign (`authorizedUsers`).
+    pub authorized_users: Vec<Address>,
+    /// How many of them an action needs.
+    pub threshold: u8,
 }
 
 #[cfg(test)]

@@ -58,6 +58,15 @@ impl Network {
         }
     }
 
+    /// The L1 explorer ([`crate::client::explorer`]).
+    #[must_use]
+    pub const fn explorer_url(self) -> &'static str {
+        match self {
+            Network::Mainnet => "https://rpc.hyperliquid.xyz/explorer",
+            Network::Testnet => "https://rpc.hyperliquid-testnet.xyz/explorer",
+        }
+    }
+
     /// HyperEVM's chain id.
     #[must_use]
     pub const fn evm_chain_id(self) -> u64 {

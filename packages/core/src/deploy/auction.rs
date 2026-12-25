@@ -1,11 +1,13 @@
-//! The Dutch auction a deploy slot is bought in, the one shape a spot token, a spot pair and a HIP-3 perp past
-//! a dex's first three all answer. Each round is 31 hours; its price is HYPE and is never refunded.
+//! The Dutch auction a deploy slot is bought in, the one shape a spot token, a spot pair and a HIP-3
+//! perp past a dex's first three all answer, and a gossip priority slot with them
+//! ([`gossip`](crate::client::gossip)). A deploy round is 31 hours, a gossip one three minutes; the
+//! price is HYPE and is never refunded.
 
 use serde::Deserialize;
 
 use crate::utils::dec::Dec;
 
-/// One round of a deploy auction. Seconds, not milliseconds.
+/// One round of an auction. Seconds, not milliseconds.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "camelCase")]
 #[non_exhaustive]

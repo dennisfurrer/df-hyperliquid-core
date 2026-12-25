@@ -1,12 +1,13 @@
-//! One network's `/info` and `/exchange` behind one rate-limit gate, the part of a
+//! One network's `/info`, `/exchange` and explorer behind one rate-limit gate, the part of a
 //! [`crate::client::Client`] that posts. Every read and send passes the gate and the
 //! meter; the [`Http`] underneath knows nothing of networks.
 
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use crate::client::Clock;
+use crate::client::explorer::EXPLORER;
 use crate::client::http::limit::{Gate, Meter, Spent, action_weight, base_weight, per_items, read_weight};
-use crate::client::http::transport::{Http, INFO, Request, Transport, TransportError};
+use crate::client::http::transport::{EXCHANGE, Http, INFO, Request, Transport, TransportError};
 use crate::client::network::Network;
 use crate::utils::json::Json;
 
@@ -75,7 +76,7 @@ impl<H: Http> Transport for Api<H> {
     /// is held back as [`TransportError::RateLimited`] without going out; an
     /// action never is, but a closed gate holds both. Nothing is retried.
     async fn post(&self, path: &str, body: String) -> Result<String, TransportError> {
-        let is_read = path == INFO;
+        let is_read = path != EXCHANGE;
         let kind = match is_read {
             true => Json::parse(&body)
                 .ok()
@@ -96,9 +97,10 @@ impl<H: Http> Transport for Api<H> {
             }
             ticket
         };
-        let url = match is_read {
-            true => self.info_url(),
-            false => format!("{}{path}", self.network.api_url()),
+        let url = match path {
+            INFO => self.info_url(),
+            EXPLORER => self.network.explorer_url().to_owned(),
+            _ => format!("{}{path}", self.network.api_url()),
         };
         let request = Request::post_json(url, body);
         let answer = self.http.send(request).await;

@@ -15,7 +15,7 @@ pub const INFO: &str = "/info";
 /// The path every signed action is posted to.
 pub const EXCHANGE: &str = "/exchange";
 
-/// Posts a JSON body to `path` (`/info` or `/exchange`) on one network and
+/// Posts a JSON body to `path` (`/info`, `/exchange` or `/explorer`) on one network and
 /// returns the answer's text. [`crate::client::Client`] implements it behind
 /// the rate limit. No `Send` bound, since the browser is single-threaded.
 pub trait Transport {
@@ -33,7 +33,7 @@ pub enum ApiError {
     /// The answer came back but did not parse as expected.
     #[error("the venue's answer on {path} could not be read: {detail}")]
     Unreadable {
-        /// `/info` or `/exchange`.
+        /// `/info`, `/exchange` or `/explorer`.
         path: &'static str,
         /// The parse error and up to 300 characters of the answer.
         detail: String,
@@ -76,7 +76,7 @@ pub async fn exchange(transport: &impl Transport, body: String) -> Result<Accept
     }
 }
 
-pub(super) fn unreadable(error: &serde_json::Error, text: &str) -> String {
+pub(crate) fn unreadable(error: &serde_json::Error, text: &str) -> String {
     let shown: String = text.chars().take(300).collect();
     format!("{error} in {shown}")
 }

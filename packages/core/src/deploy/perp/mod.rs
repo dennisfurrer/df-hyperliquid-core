@@ -4,10 +4,12 @@
 
 pub mod asset;
 pub mod margin;
+pub mod premium;
 pub mod sub;
 
 pub use asset::{DexSchema, MarginMode, NewAsset};
 pub use margin::{MarginTable, MarginTier};
+pub use premium::PremiumFormula;
 pub use sub::{PerpKind, SubDeployer};
 
 use std::collections::{BTreeMap, btree_map::Entry};
@@ -136,6 +138,20 @@ pub enum PerpDeploy {
     },
     /// `disableDex`.
     DisableDex(DexName),
+    /// `setFeeTrialsDisabled`: whether an account on a fee trial pays its usual fees on the dex.
+    SetFeeTrialsDisabled {
+        /// The dex.
+        dex: DexName,
+        /// `true` for the usual fees, `false` for the trial's.
+        disabled: bool,
+    },
+    /// `setFundingPremiumFormulas`: how each asset's funding premium is worked out.
+    SetFundingPremiumFormulas(ByCoin<PremiumFormula>),
+    /// `setExternalPerpPxBounds`: how far from the external perp price an order may rest or trade the
+    /// aggressive way, as a fraction: at 0.05, no buy over 105% of it and no sell under 95%. The venue
+    /// holds every asset to the smaller of 0.2 and one over its max leverage, and a bound only narrows
+    /// that. `None` (sent as null) removes an asset's bound.
+    SetExternalPerpPxBounds(ByCoin<Option<Dec>>),
 }
 
 /// `pairs` by coin, a coin given twice refused.
@@ -317,6 +333,22 @@ impl PerpDeploy {
         Ok(PerpDeploy::SetDeployerFees(fees))
     }
 
+    /// `setFundingPremiumFormulas`.
+    pub fn set_funding_premium_formulas<K: Into<String>>(
+        formulas: impl IntoIterator<Item = (K, PremiumFormula)>,
+    ) -> Result<Self, BadDeploy> {
+        Ok(PerpDeploy::SetFundingPremiumFormulas(by_coin(formulas)?))
+    }
+
+    /// `setExternalPerpPxBounds`, refusing a negative bound; `None` removes an asset's bound.
+    pub fn set_external_perp_px_bounds<K: Into<String>>(
+        bounds: impl IntoIterator<Item = (K, Option<Dec>)>,
+    ) -> Result<Self, BadDeploy> {
+        let bounds = by_coin(bounds)?;
+        checked(&bounds, |bound| bound.map_or(Ok(()), |bound| not_negative("an external perp price bound", bound)))?;
+        Ok(PerpDeploy::SetExternalPerpPxBounds(bounds))
+    }
+
     /// The variant, by the key it travels under.
     #[must_use]
     pub const fn kind(&self) -> PerpKind {
@@ -337,6 +369,9 @@ impl PerpDeploy {
             PerpDeploy::SetDeployerFees(_) => PerpKind::SetDeployerFees,
             PerpDeploy::SetPerpAnnotation { .. } => PerpKind::SetPerpAnnotation,
             PerpDeploy::DisableDex(_) => PerpKind::DisableDex,
+            PerpDeploy::SetFeeTrialsDisabled { .. } => PerpKind::SetFeeTrialsDisabled,
+            PerpDeploy::SetFundingPremiumFormulas(_) => PerpKind::SetFundingPremiumFormulas,
+            PerpDeploy::SetExternalPerpPxBounds(_) => PerpKind::SetExternalPerpPxBounds,
         }
     }
 
@@ -391,6 +426,13 @@ impl PerpDeploy {
                 annotation.wire_after(Map::new().put("coin", coin.clone())).into()
             }
             PerpDeploy::DisableDex(dex) => dex.as_str().to_owned().into(),
+            PerpDeploy::SetFeeTrialsDisabled { dex, disabled } => {
+                Map::new().put("dex", dex.as_str().to_owned()).put("disabled", *disabled).into()
+            }
+            PerpDeploy::SetFundingPremiumFormulas(formulas) => tuples(formulas, |formula| formula.wire().into()),
+            PerpDeploy::SetExternalPerpPxBounds(bounds) => {
+                tuples(bounds, |bound| bound.map_or(Value::Nil, |bound| bound.to_wire().into()))
+            }
         }
     }
 }

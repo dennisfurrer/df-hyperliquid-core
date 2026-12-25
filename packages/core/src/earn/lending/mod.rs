@@ -1,11 +1,14 @@
-//! Lending and borrowing: reserves, rates, supply, withdraw, borrow, repay and health.
+//! Lending and borrowing: reserves, rates, supply, withdraw, borrow, repay, health and the interest
+//! an account paid and earned.
 
 pub mod action;
+pub mod interest;
 pub mod math;
 pub mod plan;
 pub mod state;
 
 pub use action::{BadLend, BorrowLend, Operation};
+pub use interest::{Interest, user_interest, user_interest_request};
 pub use math::{PROTOCOL_SHARE, RATE_PLACES, USER_BORROW_CAP, borrow_rate, borrowable, supply_rate};
 pub use plan::{Balance, Change, Ctx, Effect, Plan, Refused};
 pub use state::{

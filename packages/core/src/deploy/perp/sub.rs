@@ -41,10 +41,46 @@ pub enum PerpKind {
     SetPerpAnnotation,
     /// `disableDex`.
     DisableDex,
+    /// `setFeeTrialsDisabled`.
+    SetFeeTrialsDisabled,
+    /// `setFundingPremiumFormulas`.
+    SetFundingPremiumFormulas,
+    /// `setExternalPerpPxBounds`.
+    SetExternalPerpPxBounds,
 }
 
+/// Every variant, in declaration order.
+const EVERY: &[PerpKind] = &[
+    PerpKind::RegisterAsset2,
+    PerpKind::RegisterAsset,
+    PerpKind::SetOracle,
+    PerpKind::SetFundingMultipliers,
+    PerpKind::SetFundingInterestRates,
+    PerpKind::SetFundingClamps,
+    PerpKind::HaltTrading,
+    PerpKind::InsertMarginTable,
+    PerpKind::SetMarginTableIds,
+    PerpKind::SetFeeRecipient,
+    PerpKind::SetOpenInterestCaps,
+    PerpKind::SetSubDeployers,
+    PerpKind::SetMarginModes,
+    PerpKind::SetDeployerFees,
+    PerpKind::SetPerpAnnotation,
+    PerpKind::DisableDex,
+    PerpKind::SetFeeTrialsDisabled,
+    PerpKind::SetFundingPremiumFormulas,
+    PerpKind::SetExternalPerpPxBounds,
+];
+
 impl PerpKind {
-    /// Every variant, in the order the docs list them.
+    /// Every variant.
+    #[must_use]
+    pub const fn all() -> &'static [PerpKind] {
+        EVERY
+    }
+
+    /// The first 16 variants. [`PerpKind::all`] lists every one.
+    #[deprecated(since = "1.1.0", note = "an array's length is fixed until 2.0; `PerpKind::all()` lists every variant")]
     pub const ALL: [PerpKind; 16] = [
         PerpKind::RegisterAsset2,
         PerpKind::RegisterAsset,
@@ -84,6 +120,9 @@ impl PerpKind {
             PerpKind::SetDeployerFees => "setDeployerFees",
             PerpKind::SetPerpAnnotation => "setPerpAnnotation",
             PerpKind::DisableDex => "disableDex",
+            PerpKind::SetFeeTrialsDisabled => "setFeeTrialsDisabled",
+            PerpKind::SetFundingPremiumFormulas => "setFundingPremiumFormulas",
+            PerpKind::SetExternalPerpPxBounds => "setExternalPerpPxBounds",
         }
     }
 }

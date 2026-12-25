@@ -1,12 +1,14 @@
-//! Subaccounts: `createSubAccount`, `subAccountTransfer` (perp USDC), `subAccountSpotTransfer` (any
-//! spot token) and the `subAccounts` read. A subaccount is a user of its own with no key: it is read
-//! at its own address, and the master's agent trades its perps with it as `vaultAddress`.
+//! Subaccounts: `createSubAccount`, `subAccountModify` (a new name), `subAccountTransfer` (perp USDC),
+//! `subAccountSpotTransfer` (any spot token) and the `subAccounts` read. A subaccount is a user of its
+//! own with no key: it is read at its own address, and the master's agent trades its perps with it as
+//! `vaultAddress`. Its state on every dex is
+//! [`sub_account_states`](crate::account::settings::sub_account_states).
 
 use std::fmt;
 
 use crate::account::holdings::perps::ClearinghouseState;
 use crate::account::holdings::spot::SpotState;
-use crate::account::keys::signers::ActionKind;
+use crate::account::keys::signers::{ActionKind, Signers};
 use crate::client::{ApiError, Transport, info, user_request};
 use crate::utils::sign::{L1Action, Map};
 use crate::utils::{Address, AssetKind, BadUnits, Dec, USDC_DECIMALS, exact_units};
@@ -108,9 +110,10 @@ impl AccountRef {
             ActionKind::UsdClassTransfer | ActionKind::AgentSendAsset => Some(SubRefusal::LedgerMove),
             ActionKind::ApproveAgent | ActionKind::ApproveBuilderFee => Some(SubRefusal::Approval),
             ActionKind::ScheduleCancel => Some(SubRefusal::ScheduleCancel),
-            ActionKind::CreateSubAccount | ActionKind::SubAccountTransfer | ActionKind::SubAccountSpotTransfer => {
-                Some(SubRefusal::MastersOwn)
-            }
+            ActionKind::CreateSubAccount
+            | ActionKind::SubAccountModify
+            | ActionKind::SubAccountTransfer
+            | ActionKind::SubAccountSpotTransfer => Some(SubRefusal::MastersOwn),
             // The docs: `userSetAbstraction`'s user "can be a sub-account of the user".
             ActionKind::UserSetAbstraction => None,
             user_signed if user_signed.is_user_signed() => Some(SubRefusal::NoKey),
@@ -145,6 +148,43 @@ impl CreateSubAccount {
 impl L1Action for CreateSubAccount {
     fn action(&self) -> Map {
         Map::new().put("type", "createSubAccount").put("name", self.name.clone())
+    }
+}
+
+/// The longest name a subaccount takes, as `@nktkas/hyperliquid` 0.33.3 bounds it.
+pub const LONGEST_SUB_ACCOUNT_NAME: usize = 16;
+
+/// A name [`SubAccountModify::rename`] refused, kept as given.
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+#[error("a subaccount's name is 1 to {LONGEST_SUB_ACCOUNT_NAME} characters, which `{0}` is not")]
+pub struct BadSubAccountName(pub String);
+
+/// `subAccountModify`: `{type, subAccountUser, name}`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SubAccountModify {
+    sub_account: Address,
+    name: String,
+}
+
+impl SubAccountModify {
+    /// L1, and the master's own key only.
+    pub const KEY: Signers = ActionKind::SubAccountModify.signers();
+
+    /// Names `sub_account` `name`: 1 to [`LONGEST_SUB_ACCOUNT_NAME`] characters.
+    pub fn rename(sub_account: Address, name: &str) -> Result<SubAccountModify, BadSubAccountName> {
+        match (1..=LONGEST_SUB_ACCOUNT_NAME).contains(&name.chars().count()) {
+            true => Ok(SubAccountModify { sub_account, name: name.to_owned() }),
+            false => Err(BadSubAccountName(name.to_owned())),
+        }
+    }
+}
+
+impl L1Action for SubAccountModify {
+    fn action(&self) -> Map {
+        Map::new()
+            .put("type", "subAccountModify")
+            .put("subAccountUser", self.sub_account.to_hex())
+            .put("name", self.name.clone())
     }
 }
 

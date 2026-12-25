@@ -4,6 +4,7 @@
 
 use crate::account::Key;
 use crate::trade::builder::fee::{Builder, BuilderFee, OverCap};
+use crate::trade::builder::share::{BadShares, Shares, SubBuilder};
 use crate::trade::orders::PlaceOrder;
 use crate::utils::{Address, Asset, AssetKind};
 
@@ -24,6 +25,7 @@ pub enum FeeRule {
 pub struct BuilderSetting {
     address: Address,
     rule: FeeRule,
+    shares: Shares,
 }
 
 impl BuilderSetting {
@@ -31,7 +33,7 @@ impl BuilderSetting {
     #[must_use]
     pub const fn share_of_cap(address: Address, percent: u64) -> Option<BuilderSetting> {
         match percent <= 100 {
-            true => Some(BuilderSetting { address, rule: FeeRule::ShareOfCap(percent) }),
+            true => Some(BuilderSetting { address, rule: FeeRule::ShareOfCap(percent), shares: Shares::NONE }),
             false => None,
         }
     }
@@ -39,7 +41,13 @@ impl BuilderSetting {
     /// `fee` on every market.
     #[must_use]
     pub const fn flat(address: Address, fee: BuilderFee) -> BuilderSetting {
-        BuilderSetting { address, rule: FeeRule::Flat(fee) }
+        BuilderSetting { address, rule: FeeRule::Flat(fee), shares: Shares::NONE }
+    }
+
+    /// Splits each order's fee with `shares`, as [`Builder::sharing`].
+    pub fn sharing(mut self, shares: &[SubBuilder]) -> Result<BuilderSetting, BadShares> {
+        self.shares = Shares::new(shares)?;
+        Ok(self)
     }
 
     /// The builder orders are routed through.
@@ -68,7 +76,7 @@ impl BuilderSetting {
     /// The builder an order on `kind` names, or why it cannot.
     pub fn on(&self, kind: AssetKind) -> Result<Builder, OverCap> {
         let fee = self.fee_on(kind);
-        fee.allowed_on(kind).map(|()| Builder::new(self.address, fee))
+        fee.allowed_on(kind).map(|()| Builder::new(self.address, fee).with_shares(self.shares))
     }
 
     /// The builder one action over these assets names: held to the

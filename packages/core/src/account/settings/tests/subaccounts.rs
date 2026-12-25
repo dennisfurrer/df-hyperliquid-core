@@ -120,7 +120,7 @@ fn what_a_subaccount_refuses_is_data() {
         assert_eq!(refused(kind, None), Some(SubRefusal::NoKey), "{kind}");
     }
     let own = AccountRef::own(address(UNIFIED));
-    assert!(ActionKind::ALL.iter().all(|kind| own.refuses(*kind, Some(AssetKind::Spot)).is_none()));
+    assert!(ActionKind::all().iter().all(|kind| own.refuses(*kind, Some(AssetKind::Spot)).is_none()));
     assert_eq!(SubRefusal::Spot.to_string(), "a subaccount places no spot orders here");
 }
 

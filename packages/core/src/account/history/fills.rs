@@ -5,6 +5,7 @@
 use serde::Deserialize;
 
 use crate::client::{ApiError, Transport, info, info_request, user_request};
+use crate::earn::staking::StakingLink;
 use crate::markets::Side;
 use crate::utils::{Address, Dec, Json};
 
@@ -115,6 +116,22 @@ pub struct UserFees {
     /// little for one.
     #[serde(default)]
     pub active_staking_discount: Option<StakingDiscount>,
+    /// The staking or trading account this one is linked to (`stakingLink`); `None` for none.
+    #[serde(default)]
+    pub staking_link: Option<StakingLink>,
+    /// The fee trial the account is on, as written: the docs show only `null`.
+    #[serde(default)]
+    pub trial: Option<Json>,
+    /// The fee trial the account was on last (`lastFinishedTrial`), as written.
+    #[serde(default)]
+    pub last_finished_trial: Option<Json>,
+    /// What the account has in escrow for a fee trial, by token index (`tokenToFeeTrialEscrow`).
+    #[serde(default)]
+    pub token_to_fee_trial_escrow: Vec<(u32, Dec)>,
+    /// When the account may start another trial, milliseconds (`nextTrialAvailableTimestamp`); `None`
+    /// when the venue does not say.
+    #[serde(default)]
+    pub next_trial_available_timestamp: Option<u64>,
 }
 
 impl UserFees {
@@ -197,6 +214,10 @@ pub struct VolumeTier {
     pub spot_cross: Dec,
     /// The rate for making on spot (`spotAdd`).
     pub spot_add: Dec,
+    /// The account value, in USDC, a trial of this tier takes (`trialMinAccountValue`); `None` when not
+    /// sent.
+    #[serde(default)]
+    pub trial_min_account_value: Option<Dec>,
 }
 
 /// A maker rebate by share of the venue's maker volume.
@@ -209,6 +230,10 @@ pub struct MakerTier {
     pub maker_fraction_cutoff: Dec,
     /// The rate for making on perps at this tier; below zero, a rebate.
     pub add: Dec,
+    /// The account value, in USDC, a trial of this tier takes (`trialMinAccountValue`); `None` when not
+    /// sent.
+    #[serde(default)]
+    pub trial_min_account_value: Option<Dec>,
 }
 
 /// A fee discount for staking HYPE: how much stake earns it and how much it takes off.

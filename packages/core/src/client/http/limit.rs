@@ -22,12 +22,13 @@ pub const MAX_COOLDOWN_MS: u64 = 60_000;
 
 const MAX_STRIKES: u32 = 6;
 
-/// An `/info` read's weight before counting what it returns.
+/// An `/info` or explorer read's weight before counting what it returns.
 #[must_use]
 pub fn base_weight(kind: &str) -> u32 {
     match kind {
         "l2Book" | "allMids" | "clearinghouseState" | "orderStatus" | "spotClearinghouseState" | "exchangeStatus" => 2,
         "userRole" => 60,
+        "blockDetails" | "txDetails" | "userDetails" => 40,
         _ => 20,
     }
 }

@@ -1,6 +1,6 @@
 //! Orders: the wire every order type ends in ([`Order`], [`PlaceOrder`]), what an order's `t`
-//! says, its client id, and one module per type. A trailing stop is an action of its own
-//! ([`TrailingStop`]). Keys go in the order the venue hashes:
+//! says, its client id, what it pays for priority ([`PriorityRate`]), and one module per type. A
+//! trailing stop is an action of its own ([`TrailingStop`]). Keys go in the order the venue hashes:
 //! `a b p s r t c` for an order, then `grouping`, then `builder` last.
 
 pub mod cloid;
@@ -9,6 +9,7 @@ pub mod entry;
 pub mod limit;
 pub mod market;
 pub mod order_type;
+pub mod priority;
 pub mod scale;
 pub mod tpsl;
 pub mod trailing;
@@ -19,11 +20,12 @@ pub use cloid::Cloid;
 pub use close::{Close, close};
 pub use entry::{OrderIntent, Price, order};
 pub use order_type::{Grouping, OrderType, Tif, Tpsl};
+pub use priority::{BadPriority, PriorityRate};
 pub use scale::{LEAST_LEVELS, MOST_LEVELS, Scale, scale};
 pub use tpsl::{Covers, TriggerIntent, trigger};
 pub use trailing::{BadTrailingStop, Retracement, TrailingStop};
 pub use trigger::{Exit, ExitPrice, TRIGGER_SLIPPAGE};
-pub use twap::{MINIMUM_TWAP_VALUE, Twap, TwapCancel, TwapIntent, twap};
+pub use twap::{MINIMUM_TWAP_VALUE, Twap, TwapCancel, TwapIntent, TwapStart, twap};
 
 use crate::trade::builder::{Builder, OverCap};
 use crate::utils::sign::{L1Action, Map, Value};
@@ -188,6 +190,7 @@ impl Order {
 pub struct PlaceOrder {
     orders: Vec<Order>,
     grouping: Grouping,
+    priority: Option<PriorityRate>,
     builder: Option<Builder>,
 }
 
@@ -195,7 +198,7 @@ impl PlaceOrder {
     /// A scale is one action with an order a level.
     #[must_use]
     pub fn new(orders: Vec<Order>) -> PlaceOrder {
-        PlaceOrder { orders, grouping: Grouping::Na, builder: None }
+        PlaceOrder { orders, grouping: Grouping::Na, priority: None, builder: None }
     }
 
     /// One order, grouped `na`.
@@ -204,11 +207,24 @@ impl PlaceOrder {
         PlaceOrder::new(vec![order])
     }
 
-    /// With this grouping.
+    /// With this grouping, in place of any priority rate: the action has one key for both.
     #[must_use]
     pub fn grouped(mut self, grouping: Grouping) -> PlaceOrder {
         self.grouping = grouping;
+        self.priority = None;
         self
+    }
+
+    /// Paying `rate` of the notional for priority, on perp and spot orders that are all IOC, or all
+    /// post-only and not reduce-only. Charged in HYPE from the undelegated staking balance, over and
+    /// above the fee. For a market order that pays for speed, send an IOC limit at its bound.
+    pub fn prioritized(mut self, rate: PriorityRate) -> Result<PlaceOrder, BadPriority> {
+        if self.grouping != Grouping::Na {
+            return Err(BadPriority::Grouped);
+        }
+        priority::allowed(&self.orders)?;
+        self.priority = Some(rate);
+        Ok(self)
     }
 
     /// Routed through `builder`, which the action names last.
@@ -230,6 +246,12 @@ impl PlaceOrder {
         self.grouping
     }
 
+    /// What it pays for priority; `None` for nothing.
+    #[must_use]
+    pub const fn priority(&self) -> Option<PriorityRate> {
+        self.priority
+    }
+
     /// The builder it is routed through; `None` for none.
     #[must_use]
     pub const fn builder(&self) -> Option<Builder> {
@@ -249,10 +271,14 @@ impl PlaceOrder {
 
 impl L1Action for PlaceOrder {
     fn action(&self) -> Map {
+        let grouping = match self.priority {
+            Some(rate) => Value::from(rate.wire()),
+            None => Value::from(self.grouping.wire()),
+        };
         Map::new()
             .put("type", "order")
             .put("orders", Value::array(self.orders.iter().map(Order::wire)))
-            .put("grouping", self.grouping.wire())
+            .put("grouping", grouping)
             .put_some("builder", self.builder.as_ref().map(Builder::wire))
     }
 }

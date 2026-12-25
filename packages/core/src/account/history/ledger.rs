@@ -186,6 +186,20 @@ pub enum Delta {
         /// What the depositor received (`netWithdrawnUsd`), in USDC.
         net_withdrawn_usd: Dec,
     },
+    /// USDC a vault paid out to a follower when its leader distributed it.
+    VaultDistribution {
+        /// The vault's address.
+        vault: Address,
+        /// How much came out, in USDC.
+        usdc: Dec,
+    },
+    /// The leader's cut of the profit a follower withdrew.
+    VaultLeaderCommission {
+        /// Whose row it is, as the venue names it.
+        user: Address,
+        /// The commission, in USDC.
+        usdc: Dec,
+    },
     /// HYPE between spot and the staking balance: `cDeposit` in, `cWithdraw` out once its queue
     /// has passed.
     #[serde(rename_all = "camelCase")]
@@ -249,6 +263,49 @@ pub enum Delta {
         /// The part of `amount` that is interest earned or paid (`interestAmount`).
         interest_amount: Dec,
     },
+    /// A HIP-3 dex's quote token put into the dex's backstop liquidator.
+    #[serde(rename = "hip3LiquidatorDeposit")]
+    Hip3LiquidatorDeposit {
+        /// The dex's name.
+        dex: String,
+        /// How much went in, in `token`.
+        amount: Dec,
+        /// The quote token's name.
+        token: String,
+    },
+    /// A HIP-3 dex's quote token taken back out of the dex's backstop liquidator.
+    #[serde(rename = "hip3LiquidatorWithdraw")]
+    Hip3LiquidatorWithdraw {
+        /// The dex's name.
+        dex: String,
+        /// How much came out, in `token`.
+        amount: Dec,
+        /// The quote token's name.
+        token: String,
+    },
+    /// A winning bid in a gossip priority auction, burned.
+    GossipPriorityGasAuction {
+        /// The token the bid was paid in, `HYPE`.
+        token: String,
+        /// The bid, in `token`.
+        amount: Dec,
+    },
+    /// Request weight bought with `reserveRequestWeight`.
+    ReserveRequestWeight {
+        /// How many requests it bought.
+        weight: u64,
+        /// What it cost, in USDC.
+        usdc: Dec,
+    },
+    /// What moved when the account switched to one balance for every dex, a mode since discontinued.
+    ActivateDexAbstraction {
+        /// The dex it moved from.
+        dex: String,
+        /// The token's name.
+        token: String,
+        /// How much of `token` moved.
+        amount: Dec,
+    },
     /// The account was liquidated: the notional taken over and what the account was worth then.
     #[serde(rename_all = "camelCase")]
     Liquidation {
@@ -302,7 +359,14 @@ impl Delta {
             Delta::RewardsClaim { .. } => "rewardsClaim",
             Delta::SubAccountTransfer { .. } => "subAccountTransfer",
             Delta::VaultCreate { .. } => "vaultCreate",
+            Delta::VaultDistribution { .. } => "vaultDistribution",
+            Delta::VaultLeaderCommission { .. } => "vaultLeaderCommission",
             Delta::BorrowLend { .. } => "borrowLend",
+            Delta::Hip3LiquidatorDeposit { .. } => "hip3LiquidatorDeposit",
+            Delta::Hip3LiquidatorWithdraw { .. } => "hip3LiquidatorWithdraw",
+            Delta::GossipPriorityGasAuction { .. } => "gossipPriorityGasAuction",
+            Delta::ReserveRequestWeight { .. } => "reserveRequestWeight",
+            Delta::ActivateDexAbstraction { .. } => "activateDexAbstraction",
             Delta::Liquidation { .. } => "liquidation",
             Delta::Other { kind, .. } => kind,
         }

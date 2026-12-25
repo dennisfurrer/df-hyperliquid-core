@@ -1,8 +1,11 @@
 //! Connecting to Hyperliquid: the [`Client`] that reads, signs and sends over one network's
-//! rate-limited `/info` and `/exchange` ([`http`]), the networks, HyperEVM ([`evm`]), the native
-//! and browser wires and websockets, and gRPC streams on native targets and in Cloudflare Workers.
+//! rate-limited `/info` and `/exchange` ([`http`]), the networks, HyperEVM ([`evm`]), the L1
+//! [`explorer`], the native and browser wires and websockets, gRPC streams on native targets and in
+//! Cloudflare Workers, and which peers a node sends its data to first ([`gossip`]).
 
 pub mod evm;
+pub mod explorer;
+pub mod gossip;
 pub mod http;
 #[cfg(feature = "native")]
 pub mod native;

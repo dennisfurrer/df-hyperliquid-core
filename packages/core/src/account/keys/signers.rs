@@ -1,6 +1,6 @@
 //! Who may sign what, per action kind: the account's own (main) key only, or an agent too.
-//! User-signed actions, subaccount actions and HIP-4 splits and merges take the main key; an agent
-//! signs the other L1 actions for its master.
+//! User-signed actions, subaccount actions, opening a vault and HIP-4 splits and merges take the main
+//! key; an agent signs the other L1 actions for its master.
 
 use std::fmt;
 
@@ -84,6 +84,32 @@ pub enum ActionKind {
     SendToEvmWithData,
     /// `convertToMultiSigUser`: make the account multi-sig, change its signers, or turn it back.
     ConvertToMultiSigUser,
+    /// `topUpIsolatedOnlyMargin`: add margin to bring an isolated position to a leverage.
+    TopUpIsolatedOnlyMargin,
+    /// `subAccountModify`: rename a subaccount.
+    SubAccountModify,
+    /// `setDisplayName`: set the name the leaderboard shows.
+    SetDisplayName,
+    /// `registerReferrer`: make a referral code.
+    RegisterReferrer,
+    /// `spotUser`: opt out of spot dusting, or back in.
+    SpotUser,
+    /// `evmUserModify`: send HyperEVM transactions to big blocks or small ones.
+    EvmUserModify,
+    /// `gossipPriorityBid`: bid for an IP address to be sent data first.
+    GossipPriorityBid,
+    /// `createVault`: open a vault.
+    CreateVault,
+    /// `vaultModify`: change a vault's settings.
+    VaultModify,
+    /// `vaultDistribute`: pay a vault out to its followers, or close it.
+    VaultDistribute,
+    /// `linkStakingUser`: link a staking account and a trading account for the fee discount.
+    LinkStakingUser,
+    /// `stakingLinkDisableTradingUser`: lock a linked trading account for good.
+    StakingLinkDisableTradingUser,
+    /// `userPortfolioMargin`: turn portfolio margin on or off.
+    UserPortfolioMargin,
 }
 
 /// Which key signs: the one in hand.
@@ -155,8 +181,64 @@ pub fn may_sign(kind: ActionKind, key: Key) -> Result<(), Refused> {
     }
 }
 
+/// Every kind, in declaration order.
+const EVERY: &[ActionKind] = &[
+    ActionKind::Order,
+    ActionKind::Cancel,
+    ActionKind::CancelByCloid,
+    ActionKind::Modify,
+    ActionKind::BatchModify,
+    ActionKind::TwapOrder,
+    ActionKind::TwapCancel,
+    ActionKind::UpdateLeverage,
+    ActionKind::UpdateIsolatedMargin,
+    ActionKind::ScheduleCancel,
+    ActionKind::Noop,
+    ActionKind::AgentSetAbstraction,
+    ActionKind::AgentSendAsset,
+    ActionKind::SetReferrer,
+    ActionKind::CreateSubAccount,
+    ActionKind::SubAccountTransfer,
+    ActionKind::SubAccountSpotTransfer,
+    ActionKind::VaultTransfer,
+    ActionKind::BorrowLend,
+    ActionKind::UserOutcome,
+    ActionKind::UsdClassTransfer,
+    ActionKind::UsdSend,
+    ActionKind::SpotSend,
+    ActionKind::SendAsset,
+    ActionKind::Withdraw3,
+    ActionKind::CDeposit,
+    ActionKind::CWithdraw,
+    ActionKind::TokenDelegate,
+    ActionKind::ApproveAgent,
+    ActionKind::ApproveBuilderFee,
+    ActionKind::UserSetAbstraction,
+    ActionKind::TrailingStop,
+    ActionKind::CDeposit2,
+    ActionKind::ClaimRewards,
+    ActionKind::ReserveRequestWeight,
+    ActionKind::Hip3LiquidatorTransfer,
+    ActionKind::SendToEvmWithData,
+    ActionKind::ConvertToMultiSigUser,
+    ActionKind::TopUpIsolatedOnlyMargin,
+    ActionKind::SubAccountModify,
+    ActionKind::SetDisplayName,
+    ActionKind::RegisterReferrer,
+    ActionKind::SpotUser,
+    ActionKind::EvmUserModify,
+    ActionKind::GossipPriorityBid,
+    ActionKind::CreateVault,
+    ActionKind::VaultModify,
+    ActionKind::VaultDistribute,
+    ActionKind::LinkStakingUser,
+    ActionKind::StakingLinkDisableTradingUser,
+    ActionKind::UserPortfolioMargin,
+];
+
 impl ActionKind {
-    /// Every action kind, in declaration order.
+    /// The first 38 kinds. [`ActionKind::all`] lists every one.
+    #[deprecated(since = "1.1.0", note = "an array's length is fixed until 2.0; `ActionKind::all()` lists every kind")]
     pub const ALL: [ActionKind; 38] = [
         ActionKind::Order,
         ActionKind::Cancel,
@@ -197,6 +279,12 @@ impl ActionKind {
         ActionKind::SendToEvmWithData,
         ActionKind::ConvertToMultiSigUser,
     ];
+
+    /// Every action kind, in declaration order.
+    #[must_use]
+    pub const fn all() -> &'static [ActionKind] {
+        EVERY
+    }
 
     /// The action's `type`.
     #[must_use]
@@ -240,13 +328,26 @@ impl ActionKind {
             ActionKind::Hip3LiquidatorTransfer => "hip3LiquidatorTransfer",
             ActionKind::SendToEvmWithData => "sendToEvmWithData",
             ActionKind::ConvertToMultiSigUser => "convertToMultiSigUser",
+            ActionKind::TopUpIsolatedOnlyMargin => "topUpIsolatedOnlyMargin",
+            ActionKind::SubAccountModify => "subAccountModify",
+            ActionKind::SetDisplayName => "setDisplayName",
+            ActionKind::RegisterReferrer => "registerReferrer",
+            ActionKind::SpotUser => "spotUser",
+            ActionKind::EvmUserModify => "evmUserModify",
+            ActionKind::GossipPriorityBid => "gossipPriorityBid",
+            ActionKind::CreateVault => "createVault",
+            ActionKind::VaultModify => "vaultModify",
+            ActionKind::VaultDistribute => "vaultDistribute",
+            ActionKind::LinkStakingUser => "linkStakingUser",
+            ActionKind::StakingLinkDisableTradingUser => "stakingLinkDisableTradingUser",
+            ActionKind::UserPortfolioMargin => "userPortfolioMargin",
         }
     }
 
     /// From the action's `type`, spelled as the venue spells it.
     #[must_use]
     pub fn from_wire(text: &str) -> Option<ActionKind> {
-        ActionKind::ALL.into_iter().find(|kind| kind.wire() == text)
+        ActionKind::all().iter().copied().find(|kind| kind.wire() == text)
     }
 
     /// EIP-712 typed data the account's own wallet signs, rather than an L1
@@ -268,6 +369,9 @@ impl ActionKind {
                 | ActionKind::UserSetAbstraction
                 | ActionKind::SendToEvmWithData
                 | ActionKind::ConvertToMultiSigUser
+                | ActionKind::LinkStakingUser
+                | ActionKind::StakingLinkDisableTradingUser
+                | ActionKind::UserPortfolioMargin
         )
     }
 
@@ -291,6 +395,8 @@ impl ActionKind {
             ActionKind::CreateSubAccount
             | ActionKind::SubAccountTransfer
             | ActionKind::SubAccountSpotTransfer
+            | ActionKind::SubAccountModify
+            | ActionKind::CreateVault
             | ActionKind::UserOutcome => Some(Why::WrongAccount),
             _ => None,
         }

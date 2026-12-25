@@ -5,7 +5,9 @@
 pub mod isolated;
 pub mod leverage;
 pub mod tables;
+pub mod top_up;
 
 pub use isolated::{UpdateIsolatedMargin, add_margin, margin, remove_margin};
 pub use leverage::{MarginMode, UpdateLeverage, leverage, update_leverage, update_leverage_for};
 pub use tables::{FLAT_TABLES_BELOW, LeverageError, MarginTable, MarginTier, checked_leverage};
+pub use top_up::{TopUpIsolatedOnlyMargin, top_up};

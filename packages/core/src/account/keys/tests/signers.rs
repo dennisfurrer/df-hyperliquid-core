@@ -7,13 +7,13 @@ const NKTKAS: &str = include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/vectors/
 const PARITY: &str = include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/vectors/nktkas-0.33.3-parity.json"));
 const SESSION: &str = include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/vectors/session.json"));
 
-/// User-signed actions recover to the agent, which holds nothing; subaccount actions and HIP-4
-/// splits would open or drain the wrong account; an agent signs every other L1 action for its
-/// master, and the account's own key signs anything.
+/// User-signed actions recover to the agent, which holds nothing; subaccount actions, opening a
+/// vault and HIP-4 splits would open or drain the wrong account; an agent signs every other L1 action
+/// for its master, and the account's own key signs anything.
 #[test]
 fn each_kind_is_signed_by_the_keys_its_rule_allows() {
     use Why::{UserSigned, WrongAccount};
-    let rules: [(&str, Option<Why>); 38] = [
+    let rules: [(&str, Option<Why>); 51] = [
         ("order", None),
         ("cancel", None),
         ("cancelByCloid", None),
@@ -52,8 +52,22 @@ fn each_kind_is_signed_by_the_keys_its_rule_allows() {
         ("hip3LiquidatorTransfer", None),
         ("sendToEvmWithData", Some(UserSigned)),
         ("convertToMultiSigUser", Some(UserSigned)),
+        ("topUpIsolatedOnlyMargin", None),
+        ("subAccountModify", Some(WrongAccount)),
+        ("setDisplayName", None),
+        ("registerReferrer", None),
+        ("spotUser", None),
+        ("evmUserModify", None),
+        ("gossipPriorityBid", None),
+        ("createVault", Some(WrongAccount)),
+        ("vaultModify", None),
+        ("vaultDistribute", None),
+        ("linkStakingUser", Some(UserSigned)),
+        ("stakingLinkDisableTradingUser", Some(UserSigned)),
+        ("userPortfolioMargin", Some(UserSigned)),
     ];
-    for ((wire, why), kind) in rules.into_iter().zip(ActionKind::ALL) {
+    assert_eq!(ActionKind::all().len(), rules.len());
+    for ((wire, why), &kind) in rules.into_iter().zip(ActionKind::all()) {
         assert_eq!((kind.wire(), ActionKind::from_wire(wire)), (wire, Some(kind)), "{wire}");
         assert_eq!((kind.why(), kind.is_user_signed()), (why, why == Some(UserSigned)), "{kind}");
         let signers = if why.is_some() { Signers::Main } else { Signers::Either };

@@ -1,6 +1,6 @@
-//! Referrals: `setReferrer`, the L1 action that gives an account a referrer, `claimRewards`, which
-//! pays out what its referrals have earned it, and the `referral` read. The venue keeps the first
-//! code an account sets.
+//! Referrals: `setReferrer`, the L1 action that gives an account a referrer, `registerReferrer`,
+//! which makes the account's own code, `claimRewards`, which pays out what its referrals have earned
+//! it, and the `referral` read. The venue keeps the first code an account sets.
 
 use crate::account::{ActionKind, Signers};
 use crate::client::{ApiError, Transport, info, user_request};
@@ -8,10 +8,10 @@ use crate::utils::sign::{L1Action, Map};
 use crate::utils::{Address, Dec};
 use serde::Deserialize;
 
-/// The longest code `setReferrer` takes.
+/// The longest code `setReferrer` and `registerReferrer` take.
 pub const LONGEST_CODE: usize = 20;
 
-/// A code [`SetReferrer::new`] refused, kept as given.
+/// A code [`SetReferrer::new`] or [`RegisterReferrer::new`] refused, kept as given.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 #[error("a referral code is 1 to {LONGEST_CODE} characters, which `{0}` is not")]
 pub struct BadCode(pub String);
@@ -25,16 +25,44 @@ pub struct SetReferrer {
 impl SetReferrer {
     /// Refers the account under `code`: 1 to [`LONGEST_CODE`] characters.
     pub fn new(code: &str) -> Result<SetReferrer, BadCode> {
-        match (1..=LONGEST_CODE).contains(&code.chars().count()) {
-            true => Ok(SetReferrer { code: code.to_owned() }),
-            false => Err(BadCode(code.to_owned())),
-        }
+        Ok(SetReferrer { code: checked(code)? })
+    }
+}
+
+/// `code`, when it is 1 to [`LONGEST_CODE`] characters.
+fn checked(code: &str) -> Result<String, BadCode> {
+    match (1..=LONGEST_CODE).contains(&code.chars().count()) {
+        true => Ok(code.to_owned()),
+        false => Err(BadCode(code.to_owned())),
     }
 }
 
 impl L1Action for SetReferrer {
     fn action(&self) -> Map {
         Map::new().put("type", "setReferrer").put("code", self.code.clone())
+    }
+}
+
+/// `registerReferrer`: `{type, code}`. Makes `code` the account's own, for others to be referred
+/// under, once the account has traded enough ([`ReferrerState`] says how much is left).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RegisterReferrer {
+    code: String,
+}
+
+impl RegisterReferrer {
+    /// L1: an agent may sign it for its master.
+    pub const KEY: Signers = ActionKind::RegisterReferrer.signers();
+
+    /// Registers `code`: 1 to [`LONGEST_CODE`] characters.
+    pub fn new(code: &str) -> Result<RegisterReferrer, BadCode> {
+        Ok(RegisterReferrer { code: checked(code)? })
+    }
+}
+
+impl L1Action for RegisterReferrer {
+    fn action(&self) -> Map {
+        Map::new().put("type", "registerReferrer").put("code", self.code.clone())
     }
 }
 

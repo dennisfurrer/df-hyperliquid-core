@@ -50,7 +50,7 @@ fn what_would_be_refused_is_refused_before_signing() {
     use crate::trade::error::TradeError;
 
     assert_eq!(Twap::new(asset(0), Side::Buy, dec("1"), 4), Err(TradeError::TwapMinutes(4)));
-    assert_eq!(Twap::new(asset(0), Side::Buy, dec("1"), 1441), Err(TradeError::TwapMinutes(1441)));
+    assert_eq!(Twap::new(asset(0), Side::Buy, dec("1"), 10_081), Err(TradeError::TwapMinutes(10_081)));
     assert!(
         Twap::new(asset(0), Side::Buy, dec("1"), 5).is_ok() && Twap::new(asset(0), Side::Buy, dec("1"), 1440).is_ok()
     );
