@@ -38,6 +38,7 @@ use std::time::Duration;
 
 use df_hyperliquid_core::account::LocalKey;
 use df_hyperliquid_core::client::native::{Native, clock};
+use df_hyperliquid_core::client::status::exchange_status;
 use df_hyperliquid_core::utils::sign::{Domain, Map, MultiSig};
 use df_hyperliquid_core::utils::{Address, Json};
 use df_hyperliquid_core::{Client, Network};
@@ -68,6 +69,18 @@ fn new_key() -> LocalKey {
     let mut secret = [0u8; 32];
     std::io::Read::read_exact(&mut std::fs::File::open("/dev/urandom").unwrap(), &mut secret).unwrap();
     LocalKey::from_bytes(&secret).unwrap()
+}
+
+/// A client that signs with `key`, its connection open: every post then shares it, and some networks drop
+/// a few new ones.
+async fn connected(key: LocalKey) -> Client<Native, LocalKey> {
+    let client = Client::new(Native::new(), Network::Testnet, clock, key);
+    for _ in 0..5 {
+        if exchange_status(&client).await.is_ok() {
+            return client;
+        }
+    }
+    panic!("testnet does not answer");
 }
 
 /// Every object under an `action` key that has a `type` and is not user-signed, in file order.
@@ -193,7 +206,7 @@ async fn each<J, A: Debug, F: Future<Output = (String, A, bool)>>(jobs: Vec<J>, 
 async fn testnet_reads_and_hashes_every_l1_action_as_signed() {
     let key = new_key();
     let me = key.address();
-    let client = &Client::new(Native::new(), Network::Testnet, clock, key);
+    let client = &connected(key).await;
     each(every_l1_action(), |(file, action)| async move {
         let (wire, nonce) = (action.compact(), clock());
         let name = format!("{file} {} {wire}", label(&action));
@@ -209,7 +222,7 @@ async fn testnet_reads_and_hashes_every_l1_action_as_signed() {
 async fn testnet_recovers_the_signer_of_every_user_signed_action() {
     let key = new_key();
     let me = key.address();
-    let client = &Client::new(Native::new(), Network::Testnet, clock, key);
+    let client = &connected(key).await;
     each(user_signed::every(me, clock()), |action| async move {
         let answer = format!("{:?}", client.send_user(&*action).await);
         let pass = recovered(&answer, me);
@@ -224,7 +237,7 @@ async fn testnet_recovers_the_signer_of_every_user_signed_action() {
 async fn testnet_writes_every_action_inside_a_multi_sig_back_as_signed() {
     let (network, signer) = (Network::Testnet, new_key());
     let (user, outer) = (new_key().address(), signer.address());
-    let client = &Client::new(Native::new(), network, clock, signer);
+    let client = &connected(signer).await;
     let send = |name: String, multi: MultiSig, nonce: u64| async move {
         let answer = format!("{:?}", client.send_multi_sig(&multi, nonce).await);
         let pass = match refused_by_the_node(&name) {

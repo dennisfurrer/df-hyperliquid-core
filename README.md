@@ -22,8 +22,10 @@ Project page: [dfurrer.com/products/df-hyperliquid-core](https://dfurrer.com/pro
 
 ```text
 df-hyperliquid-core
-├── client          the Client, networks, rate limits
+├── client          the Client, networks, rate limits, the venue's clock
 │   ├── http        /info and /exchange, the wire, the limit gate
+│   ├── explorer    blocks and transactions, with why one was refused
+│   ├── gossip      the auctions for a node's place in the gossip queue
 │   ├── evm         HyperEVM JSON-RPC, transactions, ABI, precompiles, CoreWriter
 │   ├── native      reqwest and tokio-tungstenite (feature native), gRPC over rustls (with grpc)
 │   ├── web         fetch and WebSocket (feature web)
@@ -36,16 +38,16 @@ df-hyperliquid-core
 ├── account         what an address holds and who may sign for it
 │   ├── holdings    perps, spot, outcomes, worth, what an order may use
 │   ├── history     fills, orders, ledger, portfolio, fees
-│   ├── keys        signers, API wallets, builder approvals
-│   └── settings    margin mode, subaccounts, referrals, rate limits
+│   ├── keys        signers, API wallets, multi-sig, builder approvals
+│   └── settings    margin mode, subaccounts, referrals, display name, rate limits
 ├── trade           orders on every market
 │   ├── orders      market, limit, trigger, TP/SL, scale, TWAP, close
 │   ├── manage      cancel, modify, dead man's switch
 │   ├── margin      leverage, isolated margin, margin tables
-│   ├── builder     builder fees and their caps
+│   ├── builder     builder fees, their caps and how they are shared
 │   └── outcomes    outcome fees, split and merge
-├── transfer        sends, withdrawals, Arbitrum deposits, HyperCore to HyperEVM
-├── earn            staking, vaults, lending, validators
+├── transfer        sends, withdrawals, Arbitrum deposits, HyperCore to HyperEVM and back
+├── earn            staking, vaults, lending, validators and their votes
 ├── deploy          spot tokens, deploy auctions, HIP-3 dexes, HIP-4 outcome markets
 ├── live            websocket subscriptions, frames, connection state, a kept store
 ├── grpc            gRPC streams: protobuf, HTTP/2, Dwellir's calls and messages (feature grpc)
@@ -89,8 +91,8 @@ graph TB
 | `web` | no | HTTP and websocket for the browser and Workers: fetch and WebSocket. |
 | `grpc` | no | gRPC server-streaming calls with typed messages, for Dwellir's market streams. The protocol has no I/O and no dependencies; with `native` it adds a TLS stream over tokio and rustls. |
 | `workers` | no | gRPC in Cloudflare Workers, over a socket from `connect()` in `cloudflare:sockets`. Implies `web` and `grpc`; wasm32 only, and only a Worker can load the module. |
-| `secp256k1` | no | On native targets, signing and recovery through libsecp256k1, the C library Bitcoin Core uses: about twice as fast to sign and five times as fast to recover, with the same bytes. Needs a C compiler for the target, which matters for musl and cross builds. No effect on wasm. |
-| `offline` | no | The transports refuse anything signed, for a dependent's test build. |
+| `secp256k1` | no | On native targets, signing and recovery through libsecp256k1, the C library Bitcoin Core uses: about 1.4 times as fast to sign and twice as fast to recover, with the same bytes. Needs a C compiler for the target, which matters for musl and cross builds. No effect on wasm. |
+| `offline` | no | The transports refuse anything signed, over HTTP and the websocket, for a dependent's test build. |
 
 ## Examples
 
@@ -149,39 +151,41 @@ The gRPC client is written for this crate: HTTP/2, HPACK and gRPC framing with n
 
 ## Feature parity
 
-Full parity with the [Hyperliquid API docs](https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api): every info request, exchange action, websocket channel and HyperEVM method the docs list is in the crate.
+Full parity with the [Hyperliquid API docs](https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api): every info request, exchange action, websocket channel and HyperEVM method the docs list for mainnet is in the crate, but for what is under [Not included](#not-included). So are the reads and actions the venue takes and the docs leave out, where another SDK or the venue's own interface shows their shape; each says so in its doc comment.
 
 How the signed actions are checked:
 
 - Against @nktkas/hyperliquid and the official Python SDK, byte for byte, in `tests/conformance`.
-- On testnet, with `just testnet`: every L1 action is signed by a new key that has no account and posted to `/exchange`. The node must read the action and recover that key's address, which shows it parsed every field and hashed the same bytes. Nothing can execute from an empty account. All 159 accepted actions pass, with either signing backend (2026-11-28).
+- On testnet, with `just testnet`: every L1 action and every user-signed action is signed by a new key that has no account and posted to `/exchange`, alone and again inside a multi-sig. The node must read the action and recover that key's address, which shows it parsed every field and hashed the same bytes. Nothing can execute from an empty account. All 189 L1 actions the node accepts and all 25 user-signed ones pass both ways, with either signing backend (2026-12-24).
 - The units of the numbers that cannot be undone (genesis amounts, gas, validator commission and stake, open interest caps) are confirmed against real mainnet and testnet deploys and the state they produced, and each one is named in its doc comment.
 
 | API area | Status | Module |
 |---|---|---|
-| Info: perps (meta, contexts, all dexes' metas, funding, predicted funding, open interest caps, active asset data, dex limits and status, categories, annotations, deploy auction) | Supported | `markets::perps`, `markets::dexes`, `account::holdings`, `deploy` |
+| Info: perps (meta, contexts, all dexes' metas, funding, predicted funding, open interest caps, largest market orders, active asset data, dex limits and status, categories, annotations, deploy auction) | Supported | `markets::perps`, `markets::dexes`, `account::holdings`, `deploy` |
 | Info: spot (meta, contexts, balances, token details, deploy state, pair deploy auction) | Supported | `markets::spot`, `account::holdings`, `deploy` |
 | Info: HIP-4 outcomes (meta, templates, settled outcomes, deployer limits) | Supported | `markets::outcomes` |
 | Info: market data (mids, L2 book, candles, recent trades) | Supported | `markets` |
-| Info: user state (clearinghouse, open orders, order status, rate limit, role, subaccounts, fees, referral, abstraction, agents, builder fee approval, approved builders) | Supported | `account` |
-| Info: history (fills, fills by time, historical orders, TWAP history and slice fills, funding, ledger, portfolio) | Supported | `account::history`, `markets::perps` |
-| Info: vaults, staking and lending (vault details and equities, delegations, staking summary, history and rewards, validators, borrow and lend states) | Supported | `earn` |
-| Exchange: orders (limit, market, trigger, TP/SL, trailing stop, scale, close) | Supported | `trade::orders` |
-| Exchange: cancel, cancel by cloid, schedule cancel, noop | Supported | `trade::manage` |
+| Info: user state (clearinghouse, open orders, order status, rate limit, role, subaccounts on every dex, fees, referral, abstraction, agents, multi-sig signers, builder fee approval, approved builders, legal check) | Supported | `account` |
+| Info: history (fills, fills by time, historical orders, TWAP history, slice fills and slice fills by time, funding, ledger, portfolio) | Supported | `account::history`, `markets::perps` |
+| Info: vaults, staking and lending (vault details and equities, new vaults, delegations, staking summary, history and rewards, validators and their open votes, borrow and lend states, interest paid) | Supported | `earn` |
+| Info: the venue's clock, USDC routes, gossip priority auctions and root peers | Supported | `client`, `transfer` |
+| Explorer: block, transaction, an address's latest | Supported | `client::explorer` |
+| Exchange: orders (limit, market, trigger, TP/SL, trailing stop, scale, close), with a priority fee | Supported | `trade::orders` |
+| Exchange: cancel, cancel by cloid, fast cancels, schedule cancel, noop | Supported | `trade::manage` |
 | Exchange: modify, batch modify | Supported | `trade::manage` |
-| Exchange: TWAP order and cancel | Supported | `trade::orders` |
-| Exchange: leverage and isolated margin | Supported | `trade::margin` |
-| Exchange: transfers (`usdSend`, `spotSend`, `sendAsset`, `agentSendAsset`, `usdClassTransfer`, subaccount transfers, `sendToEvmWithData`, HyperCore to HyperEVM) | Supported | `transfer`, `account::settings` |
+| Exchange: TWAP order, with a start price and a worst price, and cancel | Supported | `trade::orders` |
+| Exchange: leverage, isolated margin and `topUpIsolatedOnlyMargin` | Supported | `trade::margin` |
+| Exchange: transfers (`usdSend`, `spotSend`, `sendAsset`, `agentSendAsset`, `usdClassTransfer`, subaccount transfers, `sendToEvmWithData`, HyperCore to HyperEVM and back, USDC through Circle's deposit wallet) | Supported | `transfer`, `account::settings` |
 | Exchange: withdrawals (`withdraw3`) and Arbitrum deposits | Supported | `transfer` |
-| Exchange: vaults (`vaultTransfer`, `hip3LiquidatorTransfer`) | Supported | `earn::vaults` |
-| Exchange: staking (`cDeposit`, `cDeposit2`, `cWithdraw`, `tokenDelegate`, `claimRewards`) | Supported | `earn::staking`, `account::settings` |
+| Exchange: vaults (`vaultTransfer`, `hip3LiquidatorTransfer`, `createVault`, `vaultModify`, `vaultDistribute`) | Supported | `earn::vaults` |
+| Exchange: staking (`cDeposit`, `cDeposit2`, `cWithdraw`, `tokenDelegate`, `claimRewards`, `linkStakingUser`, `stakingLinkDisableTradingUser`) | Supported | `earn::staking`, `account::settings` |
 | Exchange: lending (`borrowLend`) | Supported | `earn::lending` |
 | Exchange: API wallets (`approveAgent`) | Supported | `account::keys` |
-| Exchange: builder fees (`approveBuilderFee`) | Supported | `account::keys`, `trade::builder` |
-| Exchange: account settings (`userSetAbstraction`, `agentSetAbstraction`, `createSubAccount`, `setReferrer`, `reserveRequestWeight`) | Supported | `account::settings` |
+| Exchange: builder fees (`approveBuilderFee`), shared among several builders | Supported | `account::keys`, `trade::builder` |
+| Exchange: account settings (`userSetAbstraction`, `agentSetAbstraction`, `userPortfolioMargin`, `createSubAccount`, `subAccountModify`, `setReferrer`, `registerReferrer`, `setDisplayName`, `spotUser`, `evmUserModify`, `reserveRequestWeight`) | Supported | `account::settings` |
 | Exchange: HIP-4 outcome positions (`userOutcome`: split, merge, `mergeQuestion`, `negateOutcome`) | Supported | `trade::outcomes` |
-| Exchange: multi-sig (`multiSig`, `convertToMultiSigUser`) | Supported | `utils::sign::multi_sig`, `account::keys` |
-| Exchange: validator actions (`validatorL1Stream`, `authorizeAqav2Role`, `CValidatorAction`, `CSignerAction`) | Supported | `deploy::aligned`, `earn::validator` |
+| Exchange: multi-sig (`multiSig` around L1 and user-signed actions, `convertToMultiSigUser`) | Supported | `utils::sign::multi_sig`, `account::keys` |
+| Exchange: validator actions (`validatorL1Stream`, `validatorL1Vote`, `authorizeAqav2Role`, `CValidatorAction`, `CSignerAction`, `gossipPriorityBid`) | Supported | `deploy::aligned`, `earn::validator`, `earn::votes`, `client::gossip` |
 | Deploy: spot tokens (`spotDeploy`, every sub-action the node accepts, and `finalizeEvmContract`) | Supported | `deploy::spot` |
 | Deploy: HIP-3 perp dexes (`perpDeploy`, every sub-action) | Supported | `deploy::perp` |
 | Deploy: HIP-4 outcome markets (`outcomeDeploy`, `activateOutcomeDeployer`) | Supported | `deploy::outcomes` |
@@ -192,10 +196,11 @@ How the signed actions are checked:
 | HyperCore read precompiles (`0x0800` to `0x0814`) | Supported | `client::evm::precompiles` |
 | CoreWriter (actions 1 to 17) | Supported | `client::evm::corewriter` |
 
-Not included:
+### Not included
 
 - `userDexAbstraction` and `agentEnableDexAbstraction`: deprecated, and mainnet no longer accepts them. `userSetAbstraction` and `agentSetAbstraction` replace them.
-- The HIP-3 `star` operations: the docs mark them testnet only, and the crate does not target testnet.
+- The HIP-3 `star` operations, and actions signed with an SLH-DSA key (`setAuthState`): the docs mark them testnet only, and the crate does not target testnet. `account::auth_state` reads whether an account has such a key.
+- The explorer's websocket. Its blocks and transactions are read over HTTP.
 - `enableAlignedQuoteToken` and `disableAlignedQuoteToken`: the docs list them, but mainnet and testnet refuse both with `422 Failed to deserialize` for every shape, the answer for an action that does not exist. The crate keeps them, deprecated, until the node accepts them; `just testnet` fails when it does.
 
 ## Benchmarks
@@ -227,7 +232,9 @@ packages/core
 ├── tests
 │   ├── conformance    signatures match @nktkas/hyperliquid, the Python SDK and viem
 │   ├── mocked         whole journeys through Client against a fake venue that checks every signature
-│   └── live           mainnet, read only: every read, websocket channel and HyperEVM read
+│   ├── stack.rs       that a private key and its signatures leave nothing on the stack
+│   ├── live           mainnet, read only: every read, websocket channel and HyperEVM read
+│   └── testnet        every action signed by a new key with no account, so none can execute
 ├── fixtures           recorded venue answers
 ├── vectors            what other implementations produce
 └── fuzz               the frame readers, the decimal readers and the two signing backends
@@ -239,6 +246,7 @@ The direct frame reader is also checked against 5,500 recorded mainnet frames in
 |---|---|
 | `just check` | format, lint, unit, conformance, mocked, gRPC against recorded Dwellir messages, the browser transport in Node, docs; with and without `secp256k1`, and for wasm and Workers |
 | `just live` | the live suite against mainnet, each answer held against its recording |
+| `just testnet` | every action posted to testnet, alone and inside a multi-sig, to see that the node hashes it as signed |
 | `just cover` | line coverage of everything but the live suite |
 | `just fuzz <target> <secs>` | one fuzz target (`decode`, `dec` or `backends`), on nightly with cargo-fuzz |
 
@@ -274,6 +282,7 @@ Add the badge to your README and open an issue to be listed here:
 
 - Versions follow [semantic versioning](https://semver.org). From 1.0.0, minor and patch releases never break the public API. A breaking change waits for 2.0.0 and is listed in [CHANGELOG.md](CHANGELOG.md).
 - Enums, and the structs the crate returns, are `#[non_exhaustive]`: a new variant or field is not a breaking change, so a `match` needs a `_` arm. Structs you build yourself (order intents, plan contexts, transport, deploy payloads) are not, so a new field in one is a breaking change and waits for 2.0.0.
+- Moving from 1.0.0: nothing public is removed. [MIGRATION.md](MIGRATION.md#from-10-to-11) lists what is deprecated and which results are different.
 - Moving from 0.2, 0.1 or a 0.0.x beta: 1.0.0 has the same API as 0.2.8. [MIGRATION.md](MIGRATION.md) lists what to change, including every moved, renamed and removed item since 0.0.8.
 - When Hyperliquid changes the shape of a request or answer, the fix ships as a patch release if the crate's public API can stay the same.
 - Minimum supported Rust version (MSRV): 1.94, edition 2024. CI builds with the toolchain pinned in `rust-toolchain.toml`. The MSRV is raised only in a minor release, and the change is noted in the changelog.

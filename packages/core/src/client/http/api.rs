@@ -92,7 +92,9 @@ impl<H: Http> Api<H> {
 
     /// Past the gate, then to `url`. A read near the limit is held back as
     /// [`TransportError::RateLimited`] without going out; an action never is, but a closed gate holds
-    /// both. A request counts from the moment it leaves, answered or not. Nothing is retried.
+    /// both. A request counts from the moment it leaves, answered or not. What a read adds for the items it
+    /// lists counts once its answer is here, so many of those sent at once can still pass the limit.
+    /// Nothing is retried.
     async fn go(
         &self,
         limiter: &Mutex<Limiter>,

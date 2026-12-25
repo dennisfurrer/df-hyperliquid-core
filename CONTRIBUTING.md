@@ -63,6 +63,7 @@ The tests are in layers. Add the test to the layer that matches what the change 
 | Unit | `packages/core/src/**/tests` | Decimals, rounding, encoding, signing, refusals and state machines |
 | Conformance | `packages/core/tests/conformance`, with expected values in `packages/core/vectors` | Signatures and hashes that must equal what @nktkas/hyperliquid, the Python SDK or viem produce for the same action |
 | Mocked | `packages/core/tests/mocked` | Whole journeys through `Client` against a fake venue that checks every signature |
+| Stack | `packages/core/tests/stack.rs` | Whatever handles a private key: nothing of it may be left on the stack |
 | Live | `packages/core/tests/live` | Mainnet, read only: each read, websocket channel and HyperEVM read, held against its recording |
 | Fixtures | `packages/core/fixtures` | Answers recorded from the venue, read by the unit and mocked suites |
 

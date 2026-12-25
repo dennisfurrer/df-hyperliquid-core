@@ -2,6 +2,106 @@
 
 All notable changes to df-hyperliquid-core. Versions follow [semantic versioning](https://semver.org) from 0.1.0.
 
+## Unreleased
+
+Nothing public is removed or renamed. [MIGRATION.md](MIGRATION.md#from-10-to-11) lists what is deprecated and which results are different.
+
+Security:
+
+- TLS: rustls-webpki is held at 0.103.16 or later for every program that depends on this crate. Earlier versions accept certificates under emSign intermediates whose private keys are public (RUSTSEC-2026-0382), so someone on the network path could have read and changed what goes to the venue. webpki-roots is held at 1.0.12, without the root those came under (RUSTSEC-2026-0381), rustls at 0.23.46, tokio at 1.53.3, and serde_json at 1.0.157, which no longer overflows the stack on a crafted answer (RUSTSEC-2026-0650).
+- Signing uses k256 0.14, whose arithmetic takes the same time for every key on every target (RUSTSEC-2026-0387 has no fix for 0.13). The signatures are the same bytes. k256 0.13 stays in the build for `account::address_of_public_key`, whose argument is its type; it never holds a private key.
+- `LocalKey` keeps the key in one place on the heap, so moving it copies no secret, and is wiped on drop, as before. The stack that making a key and signing used is overwritten after each. Before, copies of the key stayed there after the `LocalKey` was dropped, and so did the one-time number of a signature made with k256, which with the signature gives the key. A test reads the stack to hold this.
+- `offline` also refuses an action posted over a websocket (`live::Refused::Offline`). It covered HTTP alone.
+- No signed body is sent on to another address: the native client follows no redirect and sends nothing again by itself, and the browser client treats a redirect as an answer. A client given to `Native::with_client` does as it was built.
+- `utils::sign::eip712::typed::read` shows only what is hashed. A key the type does not list was shown as if it were part of what is signed.
+
+Fixed, signing:
+
+- A multi-sig action was refused by the venue when a signature in it had an `r` or `s` starting with a zero digit, which 18% of signatures do. Both are written as numbers now, without leading zeros.
+- User-signed actions inside a multi-sig (a transfer, a withdrawal, an approval) were signed as L1 actions. Each signer signs the action's own typed data with the multi-sig account and the outer signer in it: `MultiSig::user_signed`, `UserAction::multi_sig_typed`. `userSetAbstraction` and `sendToEvmWithData` are written as the node hashes them there, which differs from how they are posted alone.
+
+Fixed, money:
+
+- USDC from HyperEVM to Core: `Linked::to_core` built a transfer to USDC's system address, which is not credited. It is refused now. `transfer::usdc_to_core` builds the two calls that work, an `approve` for Circle's deposit wallet and its `deposit`. USDC out of Core crosses by `Ctx::to_evm` like any other token.
+- `trade::orders::scale` left out what did not divide evenly between the rungs. It goes a lot at a time to the first ones, so the orders add up to the size.
+- An outcome trade's fee is never below zero: outcomes pay no maker rebate.
+- `earn::lending::still_borrowable` counts what is supplied, which backs a borrow, and the venue's borrow caps. `borrowable` counted tokens only held.
+- `Standing::usable`: portfolio margin uses the venue's own figure for a token, borrowing included, and lends USDT0 as well as USDC; a quote the pool does not list is paid from spot; an account with DEX abstraction draws a dex's collateral from spot when it is not USDC, and `Standing::balances` lists it so.
+- Subaccounts are no longer refused spot and outcome orders, `scheduleCancel` and `userOutcome`, which the venue takes for them. A subaccount's money moves by an action that names it: `UsdClassTransfer::for_sub_account` and `AgentSendAsset::from_sub_account` are new beside `SendAsset::from_sub_account`. `AccountRef::refuses` still refuses one planned as for the master, which would move the master's money.
+- `Ctx::usd_send` is refused for a unified account, as the venue does; `Ctx::send_token` sends its USDC. A withdrawal of 1 USDC or less is refused: the fee takes all of it.
+- A take profit or stop loss is compared with the price it exits from after rounding, so one that rounds onto the wrong side is refused before it is signed. A trailing stop is for perps alone, and one that closes a short may trail by more than 100%.
+- `MarginTable::max_leverage_at` gives a notional exactly on a tier's lower bound the tier below, as the venue does.
+
+Fixed, websocket:
+
+- A connection that takes no more bytes no longer stops the native feed: reading, pings and the silence rule go on, and a socket the network has dropped is given up and redialled. A dial takes 10 seconds at most (`live::MAX_DIAL_MS`). Timers count time asleep and do not follow a clock that is set back.
+- One subscription the venue does not serve no longer keeps the whole feed down. The venue closes the socket without a word on a `bbo`, `l2Book`, `trades` or `candle` of a coin it does not list, such as a settled outcome. The session sends what a socket closed on after everything else, and once three sockets have closed on the same coin with the rest answered it stops sending what is on that coin, and names it: `Retry::suspect`, `Retry::held`, `Session::held`. One refused in words is not sent again.
+- A post whose caller gave up before the feed took it up is not sent. An answer that cannot be read frees its place among the posts in flight, and so does one that has not come in a minute.
+- Reconnecting stays inside 30 new connections and 2000 messages a minute. The native socket sends each message at once (`TCP_NODELAY`). A close without a reason names its code.
+- `live::Store`: after a reconnect, a snapshot that overlaps the history held is added to it instead of replacing it; a clearinghouse read older than the one held is dropped; the fast five-level book does not replace the full one (`markets::Book::fast`); a settled outcome's context is removed; `Store::refused` and `Store::sync` keep the store's channels in step with what the session still asks for.
+
+Fixed, HTTP and limits:
+
+- A request counts against the minute when it is sent, not when it is answered, so a burst of requests no longer passes the limit unseen. What a read adds for the items it lists still counts when the answer arrives, so a burst of long answers can pass it. Reads sent elsewhere with `Client::with_info_url` have a limit and a pause of their own (`Client::info_spent`): a 429 from a provider no longer holds back orders. A clock set back does not close the gate.
+- `userNonFundingLedgerUpdates` counts what it returns. `RateLimit::remaining` counts requests bought with `reserveRequestWeight`.
+- `Client::warm` warms the venue's own host, which orders go to, wherever reads go. `keep_warm` with no pause no longer panics.
+- An unreachable venue's error says why, down to the system's own words: `error sending request: client error (Connect): ...`. A new connection takes 10 seconds at most, shared between the addresses the name has (`native::CONNECT_TIMEOUT`). In the browser a request gives up after 30 seconds (`web::TIMEOUT_MS`).
+
+Fixed, reads and the rest:
+
+- HyperEVM: a block not yet made, which some nodes answer `pending` with, reads, its hash and producer zero. The ABI decoder limits how often it reads the same bytes, so a small answer with shared offsets cannot take all memory, and types and signatures the ABI does not have are refused.
+- gRPC: a graceful `GOAWAY` lets the call finish; a request larger than the server's window waits for room; an interim answer is skipped; a gRPC status is read before the HTTP one; HTTP 429, 502, 503 and 504 are worth trying again (`GrpcError::resubscribe`).
+- `client::workers::Stream::open` returns once the call has gone out and gives up after 30 seconds; dropping it part way closes the socket; `stop` also drops messages not yet taken.
+- `Dec::checked_mul` gives a product that fits even when its digits pass 128 bits on the way; it gave `None`. Values near the largest a `Dec` holds compare in the right order. `Json::parse` takes time in proportion to a large object's size, not to its square, and `Json` reads through serde.
+- A vault with a relationship this build does not know reads (`Relationship::Other`). `perps::funding_history_range` pages from the last settlement it has. An `internalCancel` reads as canceled. An open interest cap under 1000000 millionths (1 USDC), a dex named `spot`, and an outcome's `date` that has passed or is over 366 days ahead are refused, as the venue refuses them.
+
+Added, trading:
+
+- Fast cancels: `Cancel::fast`, `CancelByCloid::fast`.
+- Priority fees: `PlaceOrder::prioritized` with a `PriorityRate`, for `Alo` and `Ioc` orders.
+- TWAPs of up to 7 days, that wait for a price (`Twap::starting`) and are held to one (`Twap::no_worse_than`). `live::TwapState` reads both back (`trigger`, `stop_px`).
+- `trade::margin::top_up`: margin added to an isolated position until it is at the leverage wanted (`topUpIsolatedOnlyMargin`).
+- A builder's fee split among up to five others: `Builder::sharing`, `SubBuilder`.
+- `perps::max_market_order_ntls`: the largest market order the venue takes at each leverage.
+- `Client::expiring_after`: every L1 action the client signs alone carries `expiresAfter`; `Client::send_expiring` for one. `Client::sign`, `sign_at` and `sign_user` give the signed body without sending it, for `Post::action`. `client::status::exchange_status` reads the venue's clock, which judges the expiry, and `ExchangeStatus::ahead_ms` compares it with the program's.
+- `SendError::may_have_landed`, and on `ApiError` and `TransportError`: whether an action that failed may be on the venue all the same.
+
+Added, multi-sig:
+
+- `Client::send_multi_sig` and `send_multi_sig_expiring`, `MultiSig::user_signed`, `body_expiring`, `typed_expiring` and `payload_digest_expiring`. `account::multi_sig_signers` reads who signs for an account.
+
+Added, account:
+
+- `SetDisplayName`, `RegisterReferrer`, `SubAccountModify` (renames a subaccount), `SpotUser` (whether spot dust is sold), `EvmUserModify` (big or small HyperEVM blocks) and `UserPortfolioMargin`.
+- Reads: `sub_account_states` (every subaccount on every dex, in one read), `legal_check`, `is_vip`, `auth_state`, and `history::user_twap_slice_fills_by_time`.
+- `Standing::unified_ratio`: how near liquidation a unified account is. `SpotBalance::borrowable`, and the shares of its borrow and supply caps a portfolio margin account uses.
+- `UserFees` reads the linked staking account, fee trials and what each tier's trial takes. Seven more kinds of `Delta` in the ledger.
+
+Added, earn:
+
+- Leading a vault: `CreateVault`, `VaultModify`, `VaultDistribute` (which also closes one), `vaults::created`, `vault_summaries`, and `VaultDetails::portfolio`.
+- Linking a staking account to a trading account: `LinkStakingUser`, `StakingLinkDisableTradingUser`.
+- `lending::user_interest`, and `lending::USER_SUPPLY_CAPS`: how much of a collateral backs one account's borrowing. `votes::validator_l1_votes`, and `ValidatorL1Vote` for a validator's signer.
+
+Added, client, deploys and transfers:
+
+- `client::explorer`: a block, a transaction by its hash with why the venue refused it, and an address's latest.
+- `client::gossip`: the auctions for a place at the head of a node's gossip queue, `GossipPriorityBid`, and the root peers.
+- `PerpDeploy::SetFeeTrialsDisabled`, `SetFundingPremiumFormulas` and `SetExternalPerpPxBounds`. `PerpDex` reads the last two back.
+- `transfer::usdc_routing`: whether the venue's interface sends USDC by its bridge or by CCTP. `erc20::allowance`.
+- `Feed::next_arrived`: an event with when it arrived and its text. `Feed::queued`: how many wait to be read. `Spent::rate_limit_remaining`: what the venue says is left.
+
+Changed:
+
+- The pure-Rust default signs faster, on k256 0.14 with its precomputed tables: 17.1 us instead of 25.9 us for one order, and 29.3 us instead of 81.2 us to recover a signer (Apple M5 Max, `just bench`, one after the other). With `secp256k1` a signature takes 12.3 us instead of 12.0 us, for the stack that is now overwritten, and recovery takes as long as before.
+- `Store::mid` takes whichever of the book and `allMids` was heard later. It took the book's while there was one, however old.
+- Doc comments say what `agentSetAbstraction`, `sendAsset` and subaccount transfers take on a unified account, from the venue's own refusals.
+- `Network::usdc()` as a `SpotToken` carries its link to HyperEVM, so `Ctx::to_evm` takes it without a `spotMeta` read.
+
+Deprecated: `ActionKind::ALL` and `PerpKind::ALL` (use `all()`, which lists the new ones too), `lending::borrowable`, `transfer::Refused::Usdc`, and `SubRefusal::Spot`, `Outcome`, `MarketUnknown` and `ScheduleCancel`, which are no longer given.
+
+Tests: 70 more signatures held to @nktkas/hyperliquid 0.33.3 and the Python SDK 0.24.0. `just testnet` also signs every user-signed action, and each action again inside a multi-sig. `just live` covers every read, waits when the venue asks it to, and compares every entry of a list with its recording, where one empty entry used to hide the others.
+
 ## 1.0.0
 
 - First stable release. The API is the same as 0.2.8. From 1.0.0, minor and patch releases never break the public API; a breaking change waits for 2.0.0.

@@ -1,11 +1,12 @@
-# Migrating to 0.2
+# Migrating
 
-From 0.1.0 on, versions follow semantic versioning: a patch release does not remove or rename anything public, and a breaking change waits for the next minor version.
+From 0.1.0 on, versions follow semantic versioning: a patch release does not remove or rename anything public, and a breaking change waits for the next minor version. From 1.0.0 it waits for 2.0.0.
 
 Which part of this guide applies depends on the version you start from:
 
 | From | What changes |
 |---|---|
+| 0.2.8, 1.0.0 | Nothing public is removed or renamed. Some items are deprecated, and some results are different. See [From 1.0 to 1.1](#from-10-to-11). |
 | 0.1.0, 0.1.1 | Enums and the types the crate returns are `#[non_exhaustive]`. See [From 0.1 to 0.2](#from-01-to-02). |
 | 0.0.9-beta to 0.0.12-beta | Nothing public was removed or renamed. A few enums gained variants, one method is deprecated and two checks count bytes. See [From 0.0.9-beta or later](#from-009-beta-or-later). |
 | 0.0.8-beta, 0.0.8-beta.1 | Modules were reorganised in 0.0.9-beta. Many paths moved and some items were renamed. Read [From 0.0.8-beta](#from-008-beta) first, then the section above. |
@@ -23,6 +24,51 @@ df-hyperliquid-core = "0.2"
 The features are unchanged: `sign` and `native` by default, `web` for the browser, `offline` for tests.
 
 From 0.0.11-beta the license is MIT OR Apache-2.0. Earlier versions were BUSL-1.1.
+
+## From 1.0 to 1.1
+
+A program that builds against 1.0.0 builds against 1.1, but for the deprecation warnings below, which are errors with `-D warnings`.
+
+### Deprecated, and what replaces it
+
+| Item | Use instead |
+|---|---|
+| `account::ActionKind::ALL`, `deploy::perp::PerpKind::ALL` | `ActionKind::all()`, `PerpKind::all()`. An array's length is part of its type, so `ALL` cannot take the new kinds |
+| `earn::lending::borrowable` | `still_borrowable(&reserves, &state)`. A held token backs nothing until it is supplied |
+| `transfer::Refused::Usdc` | Nothing: it is no longer given. `Ctx::to_evm` plans USDC too |
+| `account::SubRefusal::Spot`, `Outcome`, `MarketUnknown`, `ScheduleCancel` | Nothing: they are no longer given. The venue takes these actions for a subaccount |
+
+### Results that are different
+
+| What | In 1.0.0 | In 1.1 |
+|---|---|---|
+| A subscription on a coin the venue closes the socket on | Sent again on every socket | Not sent any more after three sockets. `Event::Closed` names it in `retry.held`, and `Session::held` lists it. A program that needs it checks for it |
+| `Client::spent` | Counted reads sent elsewhere with `Client::with_info_url` | Counts what goes to the venue. `Client::info_spent` counts the others |
+| `Store::mid` | The book's price while there was a book | Whichever of the book and `allMids` was heard later |
+| `trade::orders::scale` | Left out what did not divide evenly | The first orders may be one lot larger than the others, so that they add up to the size |
+| `MarginTable::max_leverage_at`, exactly at a tier's lower bound | That tier's | The tier below's |
+| `RateLimit::remaining` | Without requests bought with `reserveRequestWeight` | With them |
+| `Native` | Followed redirects | Follows none, sends nothing again by itself, and gives up on a new connection after 10 seconds. `TransportError::Unreachable` carries the whole reason |
+
+Refused before signing from 1.1, as the venue refuses them:
+
+- `Ctx::usd_send` for a unified or portfolio margin account. Use `Ctx::send_token`.
+- `Linked::to_core` for USDC. Use `transfer::usdc_to_core`.
+- A withdrawal of 1 USDC or less.
+- A trailing stop on spot, and an exit whose price rounds onto the wrong side of the market.
+- A dex named `spot`, and an open interest cap under 1000000 millionths (1 USDC).
+- An outcome's `date` that has passed or is over 366 days ahead (`Hint::check_at`).
+
+### Multi-sig
+
+`MultiSig::new` is for L1 actions. Each signer of a user-signed action (a transfer, a withdrawal, an approval, a change of signers) signs `UserAction::multi_sig_typed` under `Domain::user_signed`, and `MultiSig::user_signed` wraps the action:
+
+```rust
+let digest = action.multi_sig_typed(account, outer, network).digest(&Domain::user_signed(network));
+let signatures = signers.iter().map(|key| key.sign_digest(&digest)).collect::<Result<Vec<_>, _>>()?;
+let multi = MultiSig::user_signed(account, outer, &action, network).signed(signatures);
+client.send_multi_sig(&multi, nonce).await?;
+```
 
 ## From 0.1 to 0.2
 

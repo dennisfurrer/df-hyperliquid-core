@@ -42,7 +42,7 @@ Faults in this crate, for example:
 - A signature over different bytes than the action the caller built, such as a wrong field order, type, nonce, vault address, expiry or network in what is hashed.
 - A private key, API key or signature reaching logs, errors, `Debug` or `Display` output, or staying in memory after the key is dropped.
 - Signing for mainnet when the caller chose testnet, or the reverse.
-- The `offline` feature letting a signed request or a raw HyperEVM transaction leave the process.
+- The `offline` feature letting a signed request, a signed websocket post or a raw HyperEVM transaction leave the process.
 - Decimal parsing or rounding that changes a price or size in a signed order.
 - A crafted answer or websocket frame from the venue or a node that causes a panic, unbounded memory use, or a wrong value in a parsed type.
 - TLS that accepts a certificate it should refuse.
@@ -58,7 +58,9 @@ Not in scope:
 ## How the crate protects keys
 
 - The library has no `unsafe` code (`#![forbid(unsafe_code)]` in `lib.rs`).
-- A `LocalKey` is wiped from memory when dropped, and its `Debug` output does not show it.
+- A `LocalKey` stays in one place in memory, is wiped when dropped, and its `Debug` output does not show it. The stack that making a key and signing used is overwritten after each, and a test reads the stack to check that nothing is left.
 - An API key passed for Dwellir is not shown in `Debug` output and is never printed by the examples.
-- The `offline` feature, for a dependent's test build, makes the transports refuse anything signed before it is sent.
+- The `offline` feature, for a dependent's test build, makes the transports refuse anything signed before it is sent, over HTTP and the websocket.
+- A signed body is sent once, to one address: the native client follows no redirect and does not send again by itself.
+- The versions of rustls and rustls-webpki under the native transports are held at ones without a known advisory, for every program that depends on the crate.
 - Conformance tests hold signatures to the values @nktkas/hyperliquid, the Python SDK and viem produce, and a fuzz target holds k256 and libsecp256k1 to the same signatures and recovered addresses.
