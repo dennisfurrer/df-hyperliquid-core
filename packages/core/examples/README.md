@@ -37,7 +37,8 @@ what it shows, the environment variables it reads and the command that runs it.
 - When the websocket drops it dials again. A request that cannot be sent meanwhile is not held to
   send later; the quotes stay as they were and the next touch after the reconnect requotes them.
   A request sent before the drop whose answer was lost holds requoting until the watchdog cancels
-  everything over HTTP.
+  everything over HTTP. When the venue closes the websocket on the coin itself (`Retry::held`), the
+  program stops: a coin it does not list has no book to quote from.
 - Cuts each size to the lot and raises it to the venue's $10 minimum order value when it falls
   under, checked before anything is sent.
 - Requotes only when a price moves a tick or more, as one `batchModify` keyed by client order id,
@@ -126,7 +127,8 @@ an order, from Zurich). The SDK is not the bottleneck.
   `scheduledCancel`. The program forgets those quotes, so it never modifies an order that is
   gone, and stops; with `HL_REQUOTE_AFTER_SWITCH=1` it prints that the switch fired and places new
   quotes.
-- **Cancel on exit**: on Ctrl-C, when `HL_SECS` ends, at the loss limit and on any error.
+- **Cancel on exit**: on Ctrl-C, when `HL_SECS` ends, at the loss limit and on any error. The quotes
+  are cancelled with fast cancels (`CancelByCloid::fast`), which the venue puts ahead of other actions.
 - **The watchdog**: cancels everything when no book update, or no answer to a request, arrives
   for `HL_WATCHDOG_SECS` (default 10).
 

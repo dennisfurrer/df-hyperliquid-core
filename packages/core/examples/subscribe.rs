@@ -46,7 +46,13 @@ async fn main() -> Result<(), Box<dyn Error>> {
                 _ => {}
             },
             Event::Unreadable(bad) => println!("unreadable frame: {bad}"),
-            Event::Closed { reason, retry } => println!("closed ({reason}), dialling again in {} ms", retry.after_ms),
+            Event::Closed { reason, retry } => {
+                println!("closed ({reason}), dialling again in {} ms", retry.after_ms);
+                // The venue closes the socket on a coin it does not list; the feed then goes on without it.
+                for subscription in &retry.held {
+                    println!("not served, no longer asked for: {subscription}");
+                }
+            }
             _ => {}
         }
     }

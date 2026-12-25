@@ -112,9 +112,8 @@ impl Session {
     /// while it answered others, is sent no more, and the wait goes back to a second or less.
     ///
     /// Every socket is sent every subscription, so with many of them (over 220 or so) sockets that keep
-    /// closing would pass the messages the venue allows a minute
-    /// ([`MAX_MESSAGES_PER_MINUTE`](crate::live::MAX_MESSAGES_PER_MINUTE)): then the wait is until the
-    /// minute has room for them again.
+    /// closing would pass the messages the venue allows a minute ([`MAX_MESSAGES_PER_MINUTE`]): then
+    /// the wait is until the minute has room for them again.
     pub fn closed(&mut self, now: u64, random: u64) -> Retry {
         if let Link::Open { since, talked: true, .. } = self.link
             && now.saturating_sub(since) >= self.timing.steady_ms

@@ -230,6 +230,8 @@ enum Stop {
     TimeUp,
     LossLimit(Dec),
     FeedStopped,
+    /// The venue closes the websocket on this subscription.
+    NotServed(String),
     SwitchFired,
 }
 
@@ -370,6 +372,9 @@ async fn start(on_performance_cores: bool) -> Result<(), Failure> {
         Stop::TimeUp => println!("stopped: HL_SECS reached"),
         Stop::LossLimit(pnl) => println!("stopped: the loss limit was reached (pnl {pnl})"),
         Stop::FeedStopped => println!("stopped: the feed stopped"),
+        Stop::NotServed(subscription) => {
+            println!("stopped: the venue closes the websocket on {subscription}; is HL_COIN listed?");
+        }
         Stop::SwitchFired => println!(
             "stopped: the dead man's switch fired and the venue cancelled every order; set HL_REQUOTE_AFTER_SWITCH=1 to quote again instead"
         ),
@@ -417,6 +422,11 @@ impl Maker {
                         Event::Opened => println!("connected to {}", net(self.config.data_net)),
                         Event::Closed { reason, retry } => {
                             println!("disconnected ({reason}); dialling again in {} ms, quotes rest until the watchdog or the switch acts", retry.after_ms);
+                            // The feed goes on without a subscription the venue does not serve; there is
+                            // nothing to quote from then.
+                            if let Some(subscription) = retry.held.first() {
+                                return Ok(Stop::NotServed(subscription.to_string()));
+                            }
                         }
                         Event::Unreadable(bad) => println!("unreadable frame: {bad}"),
                         _ => {}
@@ -637,7 +647,9 @@ impl Maker {
             bodies.push((body, signed, plan.place.iter().map(|(side, _)| *side).collect(), Box::new(action)));
         }
         if !plan.cancel.is_empty() {
-            let action = CancelByCloid::new(plan.cancel.iter().map(|(_, cloid)| (self.asset, *cloid)).collect());
+            // The venue puts a cancel ahead of other actions only when it is sent as a fast one.
+            let cancels = plan.cancel.iter().map(|(_, cloid)| (self.asset, *cloid)).collect();
+            let action = CancelByCloid::new(cancels).fast();
             let (body, signed) = self.sign(&action)?;
             bodies.push((body, signed, Vec::new(), Box::new(action)));
         }
@@ -887,7 +899,7 @@ impl Maker {
     async fn cancel_everything(&mut self, why: &str) {
         let known: Vec<(Asset, Cloid)> = self.resting.values().map(|resting| (self.asset, resting.cloid)).collect();
         if !known.is_empty() {
-            match self.send_http(&CancelByCloid::new(known)).await {
+            match self.send_http(&CancelByCloid::new(known).fast()).await {
                 Ok(_) => println!("{why}: cancelled the quotes"),
                 Err(error) => println!("{why}: cancelling the quotes failed: {error}"),
             }
@@ -906,6 +918,7 @@ impl Maker {
                     .map(|order| (self.asset, order.oid))
                     .collect();
                 if !left.is_empty() {
+                    // Not fast: the venue refuses that for a trigger order, which one of these may be.
                     match self.send_http(&Cancel::new(left)).await {
                         Ok(_) => println!("{why}: cancelled the other open orders on {}", self.config.coin),
                         Err(error) => println!("{why}: cancelling the other open orders failed: {error}"),

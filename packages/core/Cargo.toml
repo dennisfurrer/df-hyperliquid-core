@@ -48,8 +48,8 @@ getrandom02 = { workspace = true, optional = true }
 default = ["sign", "native"]
 # Signing and recovery. Without it, actions build and hash but nothing signs.
 sign = ["dep:k256", "dep:k256_0_13", "dep:primeorder", "dep:zeroize", "dep:getrandom02"]
-# On native targets, sign and recover through libsecp256k1 instead of k256: about twice as fast to
-# sign and five times as fast to recover, with the same bytes. libsecp256k1 is C, compiled by the
+# On native targets, sign and recover through libsecp256k1 instead of k256: about 1.4 times as fast to
+# sign and twice as fast to recover, with the same bytes. libsecp256k1 is C, compiled by the
 # `cc` crate, so the build needs a C compiler for the target (mind musl and cross builds). No
 # effect on wasm, which keeps k256.
 secp256k1 = ["sign", "dep:secp256k1"]

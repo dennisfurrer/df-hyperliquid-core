@@ -1,7 +1,7 @@
 //! Signing and recovery through libsecp256k1, the C library Bitcoin Core uses (the `secp256k1`
 //! crate, compiled by the `cc` crate, so the build needs a C compiler for the target). The
-//! `secp256k1` feature on a native target. It signs about twice as fast as k256 and recovers
-//! about five times as fast.
+//! `secp256k1` feature on a native target. It signs about 1.4 times as fast as k256 and
+//! recovers about twice as fast.
 
 use std::sync::OnceLock;
 

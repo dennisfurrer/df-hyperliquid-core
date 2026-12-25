@@ -25,8 +25,8 @@ pub struct SpotToken {
     /// The decimals Core counts it in.
     pub wei_decimals: u32,
     /// Its contract on HyperEVM: its ERC-20, but for USDC, whose is Circle's deposit wallet
-    /// ([`deposit_wallet`](crate::transfer::evm_usdc::deposit_wallet)). `null` for a token with none,
-    /// and for HYPE on mainnet, which is HyperEVM's own coin.
+    /// ([`deposit_wallet`]). `null` for a token with none, and for HYPE on mainnet, which is
+    /// HyperEVM's own coin.
     #[serde(default)]
     pub evm_contract: Option<EvmContract>,
 }

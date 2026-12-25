@@ -7,14 +7,14 @@
 use std::env;
 use std::error::Error;
 
-use df_hyperliquid_core::account::{LocalKey, SignError};
+use df_hyperliquid_core::account::LocalKey;
 use df_hyperliquid_core::client::native::{Native, clock};
 use df_hyperliquid_core::markets::outcomes::{
     self, Fields, Outcome, OutcomeTemplate, Px, Qty, fill, label, outcome_meta, outcome_templates,
 };
 use df_hyperliquid_core::markets::{Precision, book};
 use df_hyperliquid_core::trade::answer::{cancels, orders};
-use df_hyperliquid_core::trade::{CancelByCloid, Cloid, L1Action, PlaceOrder, Side, Tif};
+use df_hyperliquid_core::trade::{CancelByCloid, Cloid, PlaceOrder, Side, Tif};
 use df_hyperliquid_core::utils::OutcomeSide;
 use df_hyperliquid_core::{Client, Network};
 use zeroize::Zeroizing;
@@ -57,18 +57,24 @@ async fn main() -> Result<(), Box<dyn Error>> {
     let cloid = Cloid::from_u128(u128::from(clock()));
     let order = yes.order(Side::Buy, price, size, Tif::Alo)?.with_cloid(cloid);
     let place = PlaceOrder::one(order);
-    let cancel = CancelByCloid::one(order.asset(), cloid);
+    let cancel = CancelByCloid::one(order.asset(), cloid).fast();
     println!("\npicked {} ({yes}), best bid {bid}", title(&templates, outcome));
     println!("buy {size} Yes at {price}, worth {}, client id {cloid}", size.notional(price));
 
     if !send {
-        println!("\norder body: {}", signed(&client, &place)?);
-        println!("\ncancel body: {}", signed(&client, &cancel)?);
+        println!("\norder body: {}", client.sign(&place).await?);
+        println!("\ncancel body: {}", client.sign(&cancel).await?);
         println!("\ndry run: nothing was sent. Set HL_SEND=1 to place and cancel the order.");
         return Ok(());
     }
 
-    let placed = client.send(&place).await?;
+    // Sent once. Without a clear answer the order may rest all the same, so it is looked up by its client
+    // id before anything like it is sent again.
+    let placed = client.send(&place).await.inspect_err(|error| {
+        if error.may_have_landed() {
+            println!("\nno clear answer: look up {cloid} with `order_status`");
+        }
+    })?;
     let answer = orders(&placed, 1)?.into_iter().next().ok_or("no answer for the order")?;
     println!("\norder: {answer:?}");
     if answer.oid().is_none() {
@@ -89,11 +95,4 @@ fn title(templates: &[OutcomeTemplate], outcome: &Outcome) -> String {
         }
         None => outcome.name.clone(),
     }
-}
-
-/// The body `/exchange` would take for `action`, signed at the client's next nonce.
-fn signed(client: &Client<Native, LocalKey>, action: &impl L1Action) -> Result<String, SignError> {
-    let nonce = client.next_nonce();
-    let signature = client.signer().sign_digest(&action.digest(nonce, None, client.network()))?;
-    Ok(action.body(nonce, &signature, None))
 }
