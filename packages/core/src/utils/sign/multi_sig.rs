@@ -78,6 +78,12 @@ impl MultiSig {
         MultiSig { user, outer_signer, action: action.multi_sig_action(network), signatures: Vec::new() }
     }
 
+    /// Whether the action inside is a user-signed one, which acts for no vault.
+    #[cfg_attr(not(feature = "sign"), allow(dead_code))]
+    pub(crate) fn is_user_signed(&self) -> bool {
+        self.action.get("signatureChainId").is_some()
+    }
+
     /// With the signatures collected, in the order they are posted.
     #[must_use]
     pub fn signed(mut self, signatures: Vec<Signature>) -> Self {

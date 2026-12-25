@@ -18,7 +18,9 @@ use df_hyperliquid_core::client::{ApiError, TransportError};
 use df_hyperliquid_core::markets::{Dex, Precision, book, perps};
 use df_hyperliquid_core::trade::{self, Asset, Cancel, CancelAnswer};
 use df_hyperliquid_core::transfer::{Amount, UsdClassTransfer};
-use df_hyperliquid_core::utils::sign::{Domain, L1Action, MultiSig, TypedStruct, UserAction};
+use df_hyperliquid_core::utils::sign::{
+    Domain, L1Action, Map, MultiSig, TypedStruct, UserAction, connection_id_expiring,
+};
 use df_hyperliquid_core::utils::{Address, Json};
 use df_hyperliquid_core::{Client, Network, SendError};
 
@@ -272,6 +274,34 @@ async fn an_action_carries_the_expiry_it_was_signed_with() {
     assert_eq!(client.http().actions().len(), 5, "signing alone sends nothing");
 }
 
+/// An action with an expiry of its own, as a program wrote it before the client had one: it says what its
+/// hash and its body are.
+struct OwnExpiry(Cancel, u64);
+
+impl L1Action for OwnExpiry {
+    fn action(&self) -> Map {
+        self.0.action()
+    }
+
+    fn connection_id(&self, nonce: u64, vault: Option<Address>) -> [u8; 32] {
+        connection_id_expiring(&self.msgpack(), nonce, vault, Some(self.1))
+    }
+
+    fn body(&self, nonce: u64, signature: &Signature, vault: Option<Address>) -> String {
+        self.0.body_expiring(nonce, signature, vault, Some(self.1))
+    }
+}
+
+/// The client signs and posts what the action says of itself: the venue recovers the signer from the body
+/// with that expiry hashed in.
+#[tokio::test]
+async fn an_action_that_says_its_own_hash_and_body_is_signed_and_posted_as_it_says() {
+    let venue = Venue::mainnet().signed_by(key().address()).exchange("cancel_taken");
+    let client = Client::new(venue, Network::Mainnet, clock, key());
+    client.send(&OwnExpiry(cancel(1), NOW + 7_000)).await.unwrap();
+    assert_eq!(client.http().actions()[0].expires_after, Some(NOW + 7_000));
+}
+
 /// Two keys hold one account, and the first posts for both. A signature whose `r` or `s` starts
 /// with a zero is posted as the number the venue reads, or the venue would hash other bytes and
 /// recover another outer signer: order ids are tried until one such comes up.
@@ -321,6 +351,37 @@ async fn an_account_two_keys_hold_cancels_an_order_and_is_turned_back_into_a_nor
             "each signed the action with the account and poster"
         );
     }
+}
+
+/// A client that acts for a vault and gives its own actions an expiry. A multi-sig carries only the
+/// expiry its signers signed, and a user-signed action inside one acts for no vault.
+#[tokio::test]
+async fn a_multi_sig_carries_the_expiry_its_signers_signed_and_a_vault_only_for_an_l1_action() {
+    let (vault, outer): (Address, _) = (HLP.parse().unwrap(), key().address());
+    let account = Address::from_bytes([7; 20]);
+    let venue = Venue::mainnet().signed_by(outer).exchange("cancel_taken").exchange("cancel_taken").exchange("default");
+    let client = Client::new(venue, Network::Mainnet, clock, key()).acting_for(vault).expiring_after(5_000);
+    let sign = |digest: [u8; 32]| vec![key().sign_digest(&digest).unwrap()];
+
+    let (nonce, multi) = (client.next_nonce(), MultiSig::new(account, outer, &cancel(1)));
+    let digest = multi.payload_digest(nonce, Some(vault), Network::Mainnet);
+    client.send_multi_sig(&multi.signed(sign(digest)), nonce).await.unwrap();
+
+    let (nonce, multi) = (client.next_nonce(), MultiSig::new(account, outer, &cancel(2)));
+    let digest = multi.payload_digest_expiring(nonce, Some(vault), Some(NOW + 60_000), Network::Mainnet);
+    client.send_multi_sig_expiring(&multi.signed(sign(digest)), nonce, NOW + 60_000).await.unwrap();
+
+    let back = ConvertToMultiSigUser::single(client.next_nonce());
+    let typed = back.multi_sig_typed(account, outer, Network::Mainnet);
+    let digest = typed.digest(&Domain::user_signed(Network::Mainnet));
+    let multi = MultiSig::user_signed(account, outer, &back, Network::Mainnet).signed(sign(digest));
+    client.send_multi_sig(&multi, back.nonce()).await.unwrap();
+
+    let actions = client.http().actions();
+    assert_eq!(
+        actions.iter().map(|action| (action.vault, action.expires_after)).collect::<Vec<_>>(),
+        [(Some(vault), None), (Some(vault), Some(NOW + 60_000)), (None, None)]
+    );
 }
 
 /// Claims one address and signs with another key, like a wallet that switched accounts.

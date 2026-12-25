@@ -113,12 +113,13 @@ impl<H: Http, S> Client<H, S> {
         self
     }
 
-    /// The venue refuses each L1 action this client signs once `ms` milliseconds have passed since it
+    /// The venue refuses each L1 action this client signs alone once `ms` milliseconds have passed since it
     /// was signed (`expiresAfter`), so an order held up on the way cannot execute late. The time is
     /// this client's clock against the venue's block time: leave room for the clock's error and the
     /// way there, a few seconds. An action refused for its expiry counts as five requests against the
-    /// address's limit. User-signed actions ([`Client::send_user`]) take no expiry.
-    /// [`Client::send_expiring`] sets one action's own.
+    /// address's limit. [`Client::send_expiring`] sets one action's own. User-signed actions
+    /// ([`Client::send_user`]) take no expiry, and a multi-sig takes none from here, since each of its
+    /// signers signs the expiry too: [`Client::send_multi_sig_expiring`].
     #[must_use]
     pub fn expiring_after(mut self, ms: u64) -> Self {
         self.lifetime = Some(ms);
@@ -234,11 +235,30 @@ impl<H: Http, S: Signer> Client<H, S> {
     /// Signs a multi-sig action as its outer signer at `nonce` and sends it once. `multi` holds the
     /// other signers' signatures, made at the same `nonce`: for a user-signed action, the action's
     /// own. This client's signer must be [`MultiSig::outer_signer`]. An L1 action acts for this
-    /// client's vault, if it has one, which every signer signed over too.
+    /// client's vault, if it has one, which every signer signed over too; a user-signed one acts for
+    /// none. It carries no expiry, whatever [`Client::expiring_after`] says.
     pub async fn send_multi_sig(&self, multi: &MultiSig, nonce: u64) -> Result<Accepted, SendError> {
+        self.multi_sig(multi, nonce, None).await
+    }
+
+    /// [`Client::send_multi_sig`] for an L1 action the venue refuses once `expires_after` (unix
+    /// milliseconds) has passed. Every signature in `multi` was made with the same expiry
+    /// ([`MultiSig::payload_digest_expiring`]).
+    pub async fn send_multi_sig_expiring(
+        &self,
+        multi: &MultiSig,
+        nonce: u64,
+        expires_after: u64,
+    ) -> Result<Accepted, SendError> {
+        self.multi_sig(multi, nonce, Some(expires_after)).await
+    }
+
+    async fn multi_sig(&self, multi: &MultiSig, nonce: u64, expires_after: Option<u64>) -> Result<Accepted, SendError> {
         let network = self.network();
-        let signature = self.signed(&Domain::user_signed(network), &multi.typed(nonce, self.vault, network)).await?;
-        Ok(exchange(&self.api, multi.body(nonce, &signature, self.vault, network)).await?)
+        let vault = if multi.is_user_signed() { None } else { self.vault };
+        let typed = multi.typed_expiring(nonce, vault, expires_after, network);
+        let signature = self.signed(&Domain::user_signed(network), &typed).await?;
+        Ok(exchange(&self.api, multi.body_expiring(nonce, &signature, vault, expires_after, network)).await?)
     }
 
     /// Signs an L1 action at the next nonce and gives its `/exchange` body without sending it, to
