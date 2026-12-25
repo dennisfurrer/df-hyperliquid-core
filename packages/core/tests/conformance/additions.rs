@@ -113,7 +113,6 @@ fn l1(name: &str, nonce: u64) -> Box<dyn L1Action> {
         "evmUserModify.big" => Box::new(EvmUserModify::big_blocks()),
         "evmUserModify.small" => Box::new(EvmUserModify::small_blocks()),
         "gossipPriorityBid" => Box::new(gossip(0, "203.0.113.7", "1")),
-        "gossipPriorityBid.v6" => Box::new(gossip(1, "2001:db8::1", "0.1")),
         "gossipPriorityBid.slot2" => Box::new(gossip(2, "203.0.113.7", "10.3622681")),
         "createVault" => {
             Box::new(CreateVault::new("Test vault", "A vault that tests things.", dec("100.5"), nonce).unwrap())
@@ -137,6 +136,10 @@ fn l1(name: &str, nonce: u64) -> Box<dyn L1Action> {
         ),
         "setExternalPerpPxBounds" => Box::new(
             PerpDeploy::set_external_perp_px_bounds([("xyz:ETH", None), ("xyz:BTC", Some(dec("0.05")))]).unwrap(),
+        ),
+        "agentSendAsset.toSubAccount" => Box::new(
+            AgentSendAsset::new(address(OTHER), SPOT_DEX, SPOT_DEX, Network::Mainnet.usdc().wire, amount("2"), nonce)
+                .to(address(USER)),
         ),
         "agentSendAsset.fromSubAccount" => Box::new(
             AgentSendAsset::new(address(OTHER), SPOT_DEX, PERP_DEX, Network::Mainnet.usdc().wire, amount("1.5"), nonce)

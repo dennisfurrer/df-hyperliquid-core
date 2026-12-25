@@ -105,6 +105,9 @@ pub enum Refused {
     /// A pooled account has one balance, so there is nothing to move between the two named.
     #[error("a pooled account holds USDC in one balance, so there is nothing to move between {0}")]
     OneBalance(&'static str),
+    /// A pooled account takes no `usdSend`; [`Ctx::send_token`] sends its USDC.
+    #[error("a pooled account takes no usdSend: its USDC is sent as a token, by sendAsset from spot to spot")]
+    Pooled,
     /// The source and destination balances are the same.
     #[error("the two balances are the same one")]
     SameDex,
@@ -178,9 +181,12 @@ impl Ctx {
         Ok(self.plan(UsdClassTransfer::new(amount, to_perp, self.nonce), UsdClassTransfer::KEY, effect))
     }
 
-    /// `usdSend`: USDC to another account. A pooled account can also send its USDC as any other token,
-    /// with [`Ctx::send_token`], which makes it the `sendAsset` every kind of account takes.
+    /// `usdSend`: USDC to another account. A pooled account refuses it ("Action disabled when unified
+    /// account is active"): its USDC goes as any other token, with [`Ctx::send_token`].
     pub fn usd_send(&self, to: Address, amount: Amount) -> Result<Plan<UsdSend>, Refused> {
+        if self.keeping.pools() {
+            return Err(Refused::Pooled);
+        }
         self.recipient(to)?;
         let value = places(&amount, USDC_DECIMALS)?;
         let effect = Effect { balance: self.usdc(), change: Change::DownAtLeast(value) };

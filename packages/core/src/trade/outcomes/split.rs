@@ -1,7 +1,8 @@
 //! `userOutcome`: an account turning quote tokens into one of each side of
 //! an outcome, and back; merging a Yes of every outcome of a question back into quote tokens; and
 //! turning an outcome's No into a Yes of every other outcome of its question. Each may act for a
-//! subaccount through the body's `vaultAddress`, which the hash covers.
+//! subaccount through the body's `vaultAddress`, which the hash covers. An outcome is minted in whole
+//! contracts, so amounts are whole too.
 
 use crate::markets::outcomes::error::OutcomeError;
 use crate::utils::Dec;
@@ -28,8 +29,8 @@ pub struct SplitOutcome {
 
 impl SplitOutcome {
     /// `amount_of_quote` of the quote token on `outcome`; refused when not positive or finer than
-    /// [`MAX_AMOUNT_PLACES`] places. Outcome orders are in whole contracts, and every balance and split
-    /// seen on mainnet was whole (2026-12-24), so give a whole amount.
+    /// [`MAX_AMOUNT_PLACES`] places. Give a whole amount: testnet refused `0.1` and `0.0001` as an
+    /// `Invalid input number`, and every split and balance seen on mainnet was whole (2026-12-24).
     pub fn new(outcome: u32, amount_of_quote: Dec) -> Result<SplitOutcome, OutcomeError> {
         Ok(SplitOutcome { outcome, amount: amount(amount_of_quote)? })
     }

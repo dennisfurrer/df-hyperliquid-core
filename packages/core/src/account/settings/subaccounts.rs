@@ -1,7 +1,9 @@
 //! Subaccounts: `createSubAccount`, `subAccountModify` (a new name), `subAccountTransfer` (perp USDC),
 //! `subAccountSpotTransfer` (any spot token) and the `subAccounts` read. A subaccount is a user of its
 //! own with no key: it is read at its own address, and the master's key or agent trades with it as
-//! `vaultAddress`. Its state on every dex is
+//! `vaultAddress`. A unified master funds one with
+//! [`SendAsset`](crate::transfer::SendAsset) from spot to spot instead: the venue disables the two
+//! transfers here for it. Its state on every dex is
 //! [`sub_account_states`](crate::account::settings::sub_account_states).
 
 use std::fmt;

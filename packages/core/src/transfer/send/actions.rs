@@ -14,7 +14,8 @@ pub const SPOT_DEX: &str = "spot";
 pub const PERP_DEX: &str = "";
 
 /// `sendAsset`: any token between any two balances of any two accounts, and the transfer every kind
-/// of account takes, a pooled one included.
+/// of account takes, a pooled one included, from spot to spot alone ("Unified account only supports
+/// sending assets through spot").
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SendAsset {
     destination: String,
@@ -121,7 +122,7 @@ impl UserAction for SpotSend {
     }
 }
 
-/// `usdSend`: USDC out of the perp balance to another account.
+/// `usdSend`: USDC out of the perp balance to another account. A pooled account refuses it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct UsdSend {
     destination: String,
@@ -262,12 +263,13 @@ impl UserAction for SpotOut {
 }
 
 /// `agentSendAsset`: `sendAsset`'s fields as an L1 action, which an agent signs for its master.
-/// The destination is the account itself, so it only moves between the account's own balances, or
-/// one of its subaccounts' own. The action carries its nonce and is signed with that same nonce.
+/// It moves between the account's own balances, and to and from its subaccounts; the venue refuses any
+/// other destination ("Agent can only send asset to same user or their sub-accounts"). The action
+/// carries its nonce and is signed with that same nonce.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AgentSendAsset {
-    account: Address,
-    from_sub_account: bool,
+    destination: Address,
+    from_sub_account: Option<Address>,
     source_dex: String,
     destination_dex: String,
     token: String,
@@ -291,8 +293,8 @@ impl AgentSendAsset {
         nonce: u64,
     ) -> AgentSendAsset {
         AgentSendAsset {
-            account,
-            from_sub_account: false,
+            destination: account,
+            from_sub_account: None,
             source_dex: source_dex.to_owned(),
             destination_dex: destination_dex.to_owned(),
             token: token.to_owned(),
@@ -302,11 +304,17 @@ impl AgentSendAsset {
     }
 
     /// Between the balances of `sub_account`, one of the account's subaccounts, rather than the
-    /// account's own: it is both the source and the destination, which the venue wants to be the same.
+    /// account's own: it becomes both the source and the destination.
     #[must_use]
     pub const fn from_sub_account(mut self, sub_account: Address) -> AgentSendAsset {
-        self.account = sub_account;
-        self.from_sub_account = true;
+        self.from_sub_account = Some(sub_account);
+        self.to(sub_account)
+    }
+
+    /// To `destination`, one of the account's subaccounts or the account itself.
+    #[must_use]
+    pub const fn to(mut self, destination: Address) -> AgentSendAsset {
+        self.destination = destination;
         self
     }
 
@@ -327,12 +335,12 @@ impl L1Action for AgentSendAsset {
     fn action(&self) -> Map {
         Map::new()
             .put("type", "agentSendAsset")
-            .put("destination", self.account.to_hex())
+            .put("destination", self.destination.to_hex())
             .put("sourceDex", self.source_dex.clone())
             .put("destinationDex", self.destination_dex.clone())
             .put("token", self.token.clone())
             .put("amount", self.amount.as_str().to_owned())
-            .put("fromSubAccount", if self.from_sub_account { self.account.to_hex() } else { String::new() })
+            .put("fromSubAccount", self.from_sub_account.map(|sub| sub.to_hex()).unwrap_or_default())
             .put("nonce", self.nonce)
     }
 }

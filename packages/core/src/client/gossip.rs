@@ -6,7 +6,7 @@
 //!
 //! [`gossip_root_ips`] lists peers such a node can start from.
 
-use std::net::IpAddr;
+use std::net::{IpAddr, Ipv6Addr};
 
 use crate::account::{ActionKind, Signers};
 use crate::client::{ApiError, Transport, info, info_request};
@@ -31,6 +31,9 @@ pub enum BadBid {
     /// Less than [`LEAST_GOSSIP_BID`]; the HYPE given.
     #[error("a gossip slot goes for at least {LEAST_GOSSIP_BID} HYPE, not {0}")]
     TooLow(Dec),
+    /// An IPv6 address, which the venue does not read ("Failed to parse ip"); the address given.
+    #[error("a gossip slot is for an IPv4 address, not {0}")]
+    Ipv6(Ipv6Addr),
     /// More than eight decimal places.
     #[error(transparent)]
     Units(#[from] BadUnits),
@@ -50,10 +53,13 @@ impl GossipPriorityBid {
     pub const KEY: Signers = ActionKind::GossipPriorityBid.signers();
 
     /// Takes `slot` for `ip` at the auction's price now, if that is at most `most` HYPE. The address
-    /// must be the one the sending node sees, and need not be the bidder's own.
+    /// must be the one the sending node sees, IPv4, and need not be the bidder's own.
     pub fn new(slot: u8, ip: IpAddr, most: Dec) -> Result<GossipPriorityBid, BadBid> {
         if slot >= GOSSIP_SLOTS {
             return Err(BadBid::Slot(slot));
+        }
+        if let IpAddr::V6(ip) = ip {
+            return Err(BadBid::Ipv6(ip));
         }
         if most < LEAST_GOSSIP_BID {
             return Err(BadBid::TooLow(most));

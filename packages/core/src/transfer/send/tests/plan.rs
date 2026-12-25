@@ -104,7 +104,7 @@ fn each_move_changes_one_balance_by_its_amount() {
         (apart.usd_send(address(FRIEND), amount("7")).unwrap().effect, effect(main(), Change::DownAtLeast(dec("7")))),
         (unknown.usd_send(address(FRIEND), amount("7")).unwrap().effect, effect(main(), Change::DownAtLeast(dec("7")))),
         (
-            pooled.usd_send(address(FRIEND), amount("7")).unwrap().effect,
+            pooled.send_token(address(FRIEND), &usdc, amount("7")).unwrap().effect,
             effect(Balance::Spot(0), Change::DownAtLeast(dec("7"))),
         ),
         (apart.withdraw(address(OWN), amount("25")).unwrap().effect, effect(main(), Change::Down(dec("25")))),
@@ -172,6 +172,7 @@ fn every_move_the_venue_would_refuse_or_round_is_refused_before_it_is_signed() {
         (apart.between(SPOT_DEX, SPOT_DEX, &usdc, amount("1")).map(drop), Refused::SameDex),
         (apart.agent_between("xyz", "xyz", &usdc, amount("1")).map(drop), Refused::SameDex),
         (apart.usd_send(address(OWN), amount("1")).map(drop), Refused::ToSelf),
+        (pooled.usd_send(address(FRIEND), amount("1")).map(drop), Refused::Pooled),
         (apart.send_token(address(OWN), &kntq, amount("1")).map(drop), Refused::ToSelf),
         (apart.usd_send(HYPE_SYSTEM, amount("1")).map(drop), Refused::SystemAddress(HYPE_SYSTEM)),
         (

@@ -88,7 +88,8 @@ impl TrailingStop {
         Ok(TrailingStop { asset, side, size, reduce_only: false, retracement, activation: None })
     }
 
-    /// Starts to trail only once the market reaches `px`.
+    /// Starts to trail only once the market reaches `px`. The venue then values the order there, and
+    /// refuses one worth less than 10 of the quote.
     pub fn activated_at(mut self, px: Dec) -> Result<TrailingStop, BadTrailingStop> {
         if !px.is_positive() {
             return Err(BadTrailingStop::Activation(px));

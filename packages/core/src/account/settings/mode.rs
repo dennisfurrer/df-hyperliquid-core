@@ -204,8 +204,10 @@ impl UserAction for UserSetAbstraction {
 }
 
 /// `agentSetAbstraction`: `{type, abstraction}` with the one-letter code, an
-/// L1 action an agent signs for its master. Unified back to standard is
-/// refused.
+/// L1 action an agent signs for its master. It only sets the mode of an account
+/// that never had one set ([`Abstraction::Default`]): from any other the venue
+/// answers "Abstraction transition not allowed", and the account's own key sets
+/// it with [`UserSetAbstraction`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct AgentSetAbstraction {
     mode: AbstractionMode,

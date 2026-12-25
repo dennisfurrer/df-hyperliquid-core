@@ -350,22 +350,6 @@
       "actionHash": "0x5a376b3ae83be5270a15fba9b1263c65eef857c478cd1f372199b0f9b465fee8"
     },
     {
-      "name": "gossipPriorityBid.v6",
-      "isTestnet": false,
-      "action": {
-        "type": "gossipPriorityBid",
-        "slotId": 1,
-        "ip": "2001:db8::1",
-        "maxGas": 10000000
-      },
-      "signature": {
-        "r": "0x6d1cfb1de5586df20f7169ae36a3d65c2bd2ceb80e6113265ff0cfc4b2fd2840",
-        "s": "0x28175bb0e1e7a1f4964196719d837099603cc1c57159b95a417ad3e7760fb88d",
-        "v": 27
-      },
-      "actionHash": "0x7ce1b0308c63559609ab3941fdc90ebf25f821d7d2acf8ecc46d705d146ca429"
-    },
-    {
       "name": "createVault",
       "isTestnet": false,
       "action": {
@@ -443,6 +427,26 @@
         "v": 28
       },
       "actionHash": "0x6040be259b7abd4b0d91a082d410e5ce3d2aa0f5b0e018348d63a43e1d03fe3d"
+    },
+    {
+      "name": "agentSendAsset.toSubAccount",
+      "isTestnet": false,
+      "action": {
+        "type": "agentSendAsset",
+        "destination": "0x0d1d9635d0640821d15e323ac8adadfa9c111414",
+        "sourceDex": "spot",
+        "destinationDex": "spot",
+        "token": "USDC:0x6d1e7cde53ba9467b783cb7c530ce054",
+        "amount": "2",
+        "fromSubAccount": "",
+        "nonce": 1790412105001
+      },
+      "signature": {
+        "r": "0x2f8dc19089e07f153993bcb2307c86ec53a5787577990d984fd02de8a0430c13",
+        "s": "0x22e6a69310f3ec371e940f49d305e205530c4d2983e9cb8cc3c50b5283ed05b2",
+        "v": 28
+      },
+      "actionHash": "0xfc941e54ca92b6ee061948f067d5791fbfd5682fd68ec5a677fbf11d5968f789"
     },
     {
       "name": "agentSendAsset.fromSubAccount",
@@ -945,22 +949,6 @@
       "actionHash": "0x5a376b3ae83be5270a15fba9b1263c65eef857c478cd1f372199b0f9b465fee8"
     },
     {
-      "name": "gossipPriorityBid.v6",
-      "isTestnet": true,
-      "action": {
-        "type": "gossipPriorityBid",
-        "slotId": 1,
-        "ip": "2001:db8::1",
-        "maxGas": 10000000
-      },
-      "signature": {
-        "r": "0x973ea893ff5f864e464e8ece9dae07a2e9b004326adecf4352fc91202811bbf9",
-        "s": "0x633aebcdbd96aa96b66d14f050c60f36e80cdb120a9891a60fe22f0bebba105c",
-        "v": 28
-      },
-      "actionHash": "0x7ce1b0308c63559609ab3941fdc90ebf25f821d7d2acf8ecc46d705d146ca429"
-    },
-    {
       "name": "createVault",
       "isTestnet": true,
       "action": {
@@ -1038,6 +1026,26 @@
         "v": 28
       },
       "actionHash": "0x6040be259b7abd4b0d91a082d410e5ce3d2aa0f5b0e018348d63a43e1d03fe3d"
+    },
+    {
+      "name": "agentSendAsset.toSubAccount",
+      "isTestnet": true,
+      "action": {
+        "type": "agentSendAsset",
+        "destination": "0x0d1d9635d0640821d15e323ac8adadfa9c111414",
+        "sourceDex": "spot",
+        "destinationDex": "spot",
+        "token": "USDC:0x6d1e7cde53ba9467b783cb7c530ce054",
+        "amount": "2",
+        "fromSubAccount": "",
+        "nonce": 1790412105001
+      },
+      "signature": {
+        "r": "0x0f0b866fd02bbd400828cb82a99982bb02ad9dd4681472250298e39358cdbd19",
+        "s": "0x17f65cbd8a8ebee17e2273aaff26d7bfa36e8c24de9c68890aa4b0341fba9f0f",
+        "v": 28
+      },
+      "actionHash": "0xfc941e54ca92b6ee061948f067d5791fbfd5682fd68ec5a677fbf11d5968f789"
     },
     {
       "name": "agentSendAsset.fromSubAccount",

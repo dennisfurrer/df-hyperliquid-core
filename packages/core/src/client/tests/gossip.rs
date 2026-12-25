@@ -10,14 +10,15 @@ fn dec(text: &str) -> Dec {
     text.parse().unwrap()
 }
 
-/// Three slots, 0.1 HYPE at the least: testnet refused slot 100 with "Invalid gossip priority gas auction
-/// slot".
+/// Three slots, 0.1 HYPE at the least, IPv4 alone: testnet refused `::1` with "Failed to parse ip" and
+/// slot 100 with "Invalid gossip priority gas auction slot".
 #[test]
-fn a_bid_is_for_one_of_three_slots_and_at_least_a_tenth() {
+fn a_bid_is_for_one_of_three_slots_an_ipv4_address_and_at_least_a_tenth() {
     let v4: IpAddr = "203.0.113.7".parse().unwrap();
     let bid = |slot, ip: &str, most| GossipPriorityBid::new(slot, ip.parse().unwrap(), dec(most));
     assert!((0..3).all(|slot| bid(slot, "203.0.113.7", "0.1").is_ok()));
     assert_eq!(bid(3, "203.0.113.7", "1"), Err(BadBid::Slot(3)));
+    assert_eq!(bid(0, "::1", "1"), Err(BadBid::Ipv6("::1".parse().unwrap())));
     assert_eq!(GossipPriorityBid::new(0, v4, dec("0.09")), Err(BadBid::TooLow(dec("0.09"))));
     assert!(matches!(GossipPriorityBid::new(0, v4, dec("1.000000001")), Err(BadBid::Units(_))));
 }
