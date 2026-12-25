@@ -24,11 +24,12 @@ test:
     cargo test -p df-hyperliquid-core --examples
     cargo test -p df-hyperliquid-core --features offline --lib -- offline what_is_signed
     cargo test -p df-hyperliquid-core --lib -- --ignored mainnet_corpus
-    cargo test -p df-hyperliquid-core --features secp256k1 --lib
+    cargo test -p df-hyperliquid-core --features secp256k1 --lib --test stack
     # gRPC: protobuf, HTTP/2, HPACK, the calls, and the recorded Dwellir messages in fixtures/dwellir.
     cargo test -p df-hyperliquid-core --features grpc --lib -- grpc dwellir
     # A release build does not recover a local key's signatures: the fake venue still checks each one.
-    cargo test -p df-hyperliquid-core --release --test mocked
+    # It also uses the stack differently than a debug build does.
+    cargo test -p df-hyperliquid-core --release --test mocked --test stack
 
 # Against mainnet, read only: every read, websocket channel and HyperEVM read, each held
 # against its recording. Run by hand.

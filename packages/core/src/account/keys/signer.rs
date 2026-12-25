@@ -10,7 +10,7 @@ use std::future::Future;
 use k256::ecdsa::{Signature as CurveSignature, SigningKey};
 use serde::{Serialize, Serializer, ser::SerializeStruct};
 #[cfg(feature = "sign")]
-use zeroize::{Zeroize, ZeroizeOnDrop, Zeroizing};
+use zeroize::{ZeroizeOnDrop, Zeroizing};
 
 #[cfg(feature = "sign")]
 use crate::account::keys::curve::{self, backend};
@@ -248,6 +248,15 @@ impl LocalKey {
     /// RFC 6979, so the same digest always signs the same; low-s. With the `secp256k1` feature on
     /// a native target libsecp256k1 signs, otherwise k256; both give the same bytes.
     pub fn sign_digest(&self, digest: &[u8; 32]) -> Result<Signature, SignError> {
+        let signed = self.sign(digest);
+        overwrite_used_stack();
+        signed
+    }
+
+    /// Its own frame, as [`LocalKey::make`]: k256 leaves the signature's one-time number there, and
+    /// whoever has that and the signature has the key.
+    #[inline(never)]
+    fn sign(&self, digest: &[u8; 32]) -> Result<Signature, SignError> {
         self.held.signing.sign(&self.held.key, digest)
     }
 
@@ -258,14 +267,17 @@ impl LocalKey {
     }
 }
 
-/// Writes zeros over the stack the call before this one used. Moved values and the arithmetic that
-/// derives the public key leave copies of the secret there, and no destructor reaches them.
+/// More stack than making a key or signing uses: 33 KB in an optimised build and 50 KB in a debug one.
+#[cfg(feature = "sign")]
+const USED_STACK: usize = 64 * 1024;
+
+/// Writes zeros over the stack the call before this one used. Moved values and k256's arithmetic leave
+/// copies of the secret there, and no destructor reaches them.
 #[cfg(feature = "sign")]
 #[inline(never)]
 fn overwrite_used_stack() {
-    let mut used = Zeroizing::new([0u8; 16 * 1024]);
-    used.as_mut_slice().zeroize();
-    std::hint::black_box(&used);
+    let mut used = [0u8; USED_STACK];
+    std::hint::black_box(&mut used);
 }
 
 #[cfg(feature = "sign")]
