@@ -1,6 +1,6 @@
 //! A multi-sig action's shapes: the payload each signer signs, the action the outer signer posts and
-//! what its hash leaves out, and the `SendMultiSig` the outer signer signs. The Python SDK's hashes
-//! for outcome actions nested this way are in `tests/conformance/hip4/deploy.rs`.
+//! what its hash leaves out, and the `SendMultiSig` the outer signer signs. The Python SDK's and
+//! nktkas's hashes are in `tests/conformance/multi_sig.rs` and `hip4/deploy.rs`.
 
 use super::*;
 use crate::account::{LocalKey, recover};
@@ -88,6 +88,26 @@ fn the_outer_signer_posts_every_signature_and_the_hash_leaves_out_the_type() {
         multi_sig(OUTER.parse().unwrap()).action_hash(NONCE, None, Network::Testnet),
         "so is each signature"
     );
+}
+
+/// The venue reads each `r` and `s` as a number and hashes it written back without leading zeros
+/// (testnet, 2026-12-24), so that is what is posted and signed over.
+#[test]
+fn a_signature_word_is_posted_as_a_number() {
+    let mut word = [0x11; 32];
+    let written = [
+        ([0x11, 0x11], "11".repeat(32)),
+        ([0x01, 0x11], format!("1{}", "11".repeat(31))),
+        ([0x00, 0x11], "11".repeat(31)),
+        ([0x00, 0x01], format!("1{}", "11".repeat(30))),
+    ];
+    for (start, digits) in written {
+        word[..2].copy_from_slice(&start);
+        let multi = multi_sig(OUTER.parse().unwrap()).signed(vec![Signature::from_parts([0x22; 32], word, 27)]);
+        let posted = multi.action(Network::Mainnet).to_json().compact();
+        assert!(posted.contains(&format!(r#""s":"0x{digits}","v":27"#)), "{posted}");
+    }
+    assert_eq!(number(&[0; 32]), "0x0");
 }
 
 #[test]

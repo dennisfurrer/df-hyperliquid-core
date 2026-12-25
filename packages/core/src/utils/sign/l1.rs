@@ -117,13 +117,39 @@ pub trait L1Action {
     /// The phantom agent struct the key signs for this action.
     #[must_use]
     fn typed(&self, nonce: u64, vault: Option<Address>, network: Network) -> TypedStruct<'static> {
-        phantom_agent(self.connection_id(nonce, vault), network)
+        self.typed_expiring(nonce, vault, None, network)
+    }
+
+    /// [`L1Action::typed`] for an action the venue refuses once `expires_after` (unix
+    /// milliseconds) has passed. The expiry is part of what is signed, so the body must carry the
+    /// same one ([`L1Action::body_expiring`]).
+    #[must_use]
+    fn typed_expiring(
+        &self,
+        nonce: u64,
+        vault: Option<Address>,
+        expires_after: Option<u64>,
+        network: Network,
+    ) -> TypedStruct<'static> {
+        phantom_agent(connection_id_expiring(&self.msgpack(), nonce, vault, expires_after), network)
     }
 
     /// What the key signs for this action: the phantom agent's digest under [`Domain::EXCHANGE`].
     #[must_use]
     fn digest(&self, nonce: u64, vault: Option<Address>, network: Network) -> [u8; 32] {
-        agent_digest(self.connection_id(nonce, vault), network)
+        self.digest_expiring(nonce, vault, None, network)
+    }
+
+    /// [`L1Action::digest`] with an expiry, as [`L1Action::typed_expiring`].
+    #[must_use]
+    fn digest_expiring(
+        &self,
+        nonce: u64,
+        vault: Option<Address>,
+        expires_after: Option<u64>,
+        network: Network,
+    ) -> [u8; 32] {
+        agent_digest(connection_id_expiring(&self.msgpack(), nonce, vault, expires_after), network)
     }
 
     /// For a master wallet signing in the browser. It needs chain 1337.
@@ -136,7 +162,19 @@ pub trait L1Action {
     /// there is no vault.
     #[must_use]
     fn body(&self, nonce: u64, signature: &Signature, vault: Option<Address>) -> String {
-        body::l1(&self.action(), nonce, signature, vault)
+        self.body_expiring(nonce, signature, vault, None)
+    }
+
+    /// [`L1Action::body`] with `expiresAfter`, which must be the expiry `signature` was made with.
+    #[must_use]
+    fn body_expiring(
+        &self,
+        nonce: u64,
+        signature: &Signature,
+        vault: Option<Address>,
+        expires_after: Option<u64>,
+    ) -> String {
+        body::l1_expiring(&self.action(), nonce, signature, vault, expires_after)
     }
 }
 

@@ -11,12 +11,12 @@ mod precompiles;
 use std::cell::Cell;
 use std::future::{Future, ready};
 
-use df_hyperliquid_core::account::{LocalKey, SignError, Signature, Signer};
+use df_hyperliquid_core::account::{ConvertToMultiSigUser, LocalKey, SignError, Signature, Signer, recover};
 use df_hyperliquid_core::client::{ApiError, TransportError};
 use df_hyperliquid_core::markets::{Dex, Precision, book, perps};
 use df_hyperliquid_core::trade::{self, Asset, Cancel, CancelAnswer};
 use df_hyperliquid_core::transfer::{Amount, UsdClassTransfer};
-use df_hyperliquid_core::utils::sign::{Domain, TypedStruct};
+use df_hyperliquid_core::utils::sign::{Domain, L1Action, MultiSig, TypedStruct, UserAction};
 use df_hyperliquid_core::utils::{Address, Json};
 use df_hyperliquid_core::{Client, Network, SendError};
 
@@ -215,6 +215,107 @@ async fn a_user_signed_transfer_is_signed_under_the_client_s_network() {
         );
         assert_eq!(sent.action.get("amount").and_then(Json::as_str), Some("12.5"));
         assert_eq!(sent.nonce, NOW);
+    }
+}
+
+/// The expiry is signed and posted: the venue recovers the signer from the body with it hashed in.
+/// A body signed for a websocket is the one that would have been posted.
+#[tokio::test]
+async fn an_action_carries_the_expiry_it_was_signed_with() {
+    let venue = Venue::mainnet().signed_by(key().address());
+    let venue = (0..4).fold(venue, |venue, _| venue.exchange("cancel_taken")).exchange("default");
+    let client = Client::new(venue, Network::Mainnet, moving, key()).expiring_after(5_000);
+
+    client.send(&cancel(1)).await.unwrap();
+    later(1_000);
+    client.send(&cancel(2)).await.unwrap();
+    client.send_expiring(&cancel(3), NOW + 60_000).await.unwrap();
+    client.send_at(&cancel(4), client.next_nonce()).await.unwrap();
+    let transfer = UsdClassTransfer::new(Amount::parse("1").unwrap(), true, client.next_nonce());
+    client.send_user(&transfer).await.unwrap();
+    let expiries: Vec<Option<u64>> = client.http().actions().iter().map(|action| action.expires_after).collect();
+    assert_eq!(
+        expiries,
+        [Some(NOW + 5_000), Some(NOW + 6_000), Some(NOW + 60_000), Some(NOW + 6_000), None],
+        "from the clock when it was signed, or the one given; a user-signed action has none"
+    );
+
+    let bodies = [
+        client.sign_at(&cancel(5), NOW + 9, None).await.unwrap(),
+        client.sign_at(&cancel(5), NOW + 9, Some(NOW + 60_000)).await.unwrap(),
+        client.sign_user(&transfer).await.unwrap(),
+    ];
+    let digests = [
+        cancel(5).digest(NOW + 9, None, Network::Mainnet),
+        cancel(5).digest_expiring(NOW + 9, None, Some(NOW + 60_000), Network::Mainnet),
+        transfer.digest(Network::Mainnet),
+    ];
+    let [plain, expiring, user_signed] = digests.map(|digest| key().sign_digest(&digest).unwrap());
+    let action = r#"{"type":"cancel","cancels":[{"a":0,"o":5}]}"#;
+    let (nonce, expiry) = (NOW + 9, NOW + 60_000);
+    assert_eq!(
+        bodies,
+        [
+            format!(r#"{{"action":{action},"nonce":{nonce},"signature":{},"vaultAddress":null}}"#, plain.to_json()),
+            format!(
+                r#"{{"action":{action},"nonce":{nonce},"signature":{},"vaultAddress":null,"expiresAfter":{expiry}}}"#,
+                expiring.to_json()
+            ),
+            transfer.body(&user_signed, Network::Mainnet),
+        ]
+    );
+    assert!(client.sign(&cancel(6)).await.unwrap().ends_with(&format!(r#""expiresAfter":{}}}"#, NOW + 6_000)));
+    assert_eq!(client.http().actions().len(), 5, "signing alone sends nothing");
+}
+
+/// Two keys hold one account, and the first posts for both. A signature whose `r` or `s` starts
+/// with a zero is posted as the number the venue reads, or the venue would hash other bytes and
+/// recover another outer signer: order ids are tried until one such comes up.
+#[tokio::test]
+async fn an_account_two_keys_hold_cancels_an_order_and_is_turned_back_into_a_normal_one() {
+    let account: Address = HLP.parse().unwrap();
+    let signers = [key(), LocalKey::from_bytes(&[7; 32]).unwrap()];
+    let outer = signers[0].address();
+    let venue = Venue::mainnet().exchange("cancel_taken").exchange("default").signed_by(outer);
+    let client = Client::new(venue, Network::Mainnet, clock, key());
+    let sign = |digest: [u8; 32]| signers.iter().map(|key| key.sign_digest(&digest).unwrap()).collect::<Vec<_>>();
+    let short = |signature: &Signature| signature.r()[0] < 0x10 || signature.s()[0] < 0x10;
+
+    let nonce = client.next_nonce();
+    let (multi, digest) = (1..)
+        .map(|oid| {
+            let multi = MultiSig::new(account, outer, &cancel(oid));
+            let digest = multi.payload_digest(nonce, None, Network::Mainnet);
+            (multi.signed(sign(digest)), digest)
+        })
+        .find(|(multi, _)| multi.signatures.iter().any(short))
+        .unwrap();
+    client.send_multi_sig(&multi, nonce).await.unwrap();
+
+    let back = ConvertToMultiSigUser::single(client.next_nonce());
+    let typed = back.multi_sig_typed(account, outer, Network::Mainnet);
+    let both = sign(typed.digest(&Domain::user_signed(Network::Mainnet)));
+    let withdrawn = MultiSig::user_signed(account, outer, &back, Network::Mainnet).signed(both);
+    client.send_multi_sig(&withdrawn, back.nonce()).await.unwrap();
+
+    let actions = client.http().actions();
+    assert_eq!(actions.iter().map(|action| action.signer).collect::<Vec<_>>(), [Some(outer); 2]);
+    let inner = |at: usize| actions[at].action.get("payload").and_then(|payload| payload.get("action")).unwrap();
+    assert_eq!(inner(0).get("type").and_then(Json::as_str), Some("cancel"));
+    assert_eq!(
+        inner(1).compact(),
+        format!(
+            r#"{{"type":"convertToMultiSigUser","signatureChainId":"0xa4b1","hyperliquidChain":"Mainnet","signers":"null","nonce":{}}}"#,
+            back.nonce()
+        ),
+        "a user-signed action goes in as the account would send it alone"
+    );
+    for (key, signature) in signers.iter().zip(&multi.signatures) {
+        assert_eq!(
+            recover(&digest, signature),
+            Ok(key.address()),
+            "each signed the action with the account and poster"
+        );
     }
 }
 

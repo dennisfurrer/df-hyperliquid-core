@@ -9,6 +9,7 @@
 use crate::account::Signature;
 use crate::client::http::body;
 use crate::client::network::Network;
+use crate::utils::address::Address;
 use crate::utils::sign::eip712::{Domain, Field, TypedStruct};
 use crate::utils::sign::msgpack::Map;
 
@@ -93,8 +94,28 @@ impl<'a> UserSigned<'a> {
     /// `hyperliquidChain`, the action's own keys, then the nonce as `uint64`.
     #[must_use]
     pub fn typed(&self, network: Network) -> TypedStruct<'a> {
-        let mut data =
-            TypedStruct::new(self.primary_type).field("hyperliquidChain", Field::String(network.hyperliquid_chain()));
+        self.finish(self.chain(network))
+    }
+
+    /// What each signer of the multi-sig account `user` signs for this action: [`UserSigned::typed`]
+    /// with `payloadMultiSigUser` and `outerSigner` after `hyperliquidChain`. The signatures go into
+    /// a [`MultiSig`](crate::utils::sign::MultiSig) made with
+    /// [`MultiSig::user_signed`](crate::utils::sign::MultiSig::user_signed).
+    #[must_use]
+    pub fn multi_sig_typed(&self, user: Address, outer_signer: Address, network: Network) -> TypedStruct<'a> {
+        self.finish(
+            self.chain(network)
+                .field("payloadMultiSigUser", Field::Address(user))
+                .field("outerSigner", Field::Address(outer_signer)),
+        )
+    }
+
+    fn chain(&self, network: Network) -> TypedStruct<'a> {
+        TypedStruct::new(self.primary_type).field("hyperliquidChain", Field::String(network.hyperliquid_chain()))
+    }
+
+    /// `data` with the action's own keys and its nonce after what it already has.
+    fn finish(&self, mut data: TypedStruct<'a>) -> TypedStruct<'a> {
         for &(name, value) in &self.fields {
             data = data.field(name, value);
         }
@@ -155,6 +176,12 @@ pub trait UserAction {
     #[must_use]
     fn digest(&self, network: Network) -> [u8; 32] {
         self.user_signed().digest(network)
+    }
+
+    /// [`UserSigned::multi_sig_typed`]: what each signer of a multi-sig account signs.
+    #[must_use]
+    fn multi_sig_typed(&self, user: Address, outer_signer: Address, network: Network) -> TypedStruct<'_> {
+        self.user_signed().multi_sig_typed(user, outer_signer, network)
     }
 
     /// [`UserSigned::wallet_json`]: the typed data for a browser wallet.

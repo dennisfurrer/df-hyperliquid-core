@@ -21,11 +21,27 @@ pub fn user_signed(action: &Map, nonce: u64, signature: &Signature) -> String {
 /// acts for a vault or subaccount, for an L1 action.
 #[must_use]
 pub fn l1(action: &Map, nonce: u64, signature: &Signature, vault: Option<Address>) -> String {
-    Json::Object(vec![
+    l1_expiring(action, nonce, signature, vault, None)
+}
+
+/// [`l1`] plus `"expiresAfter"`, unix milliseconds, for an action signed with an expiry; left out
+/// when there is none.
+#[must_use]
+pub fn l1_expiring(
+    action: &Map,
+    nonce: u64,
+    signature: &Signature,
+    vault: Option<Address>,
+    expires_after: Option<u64>,
+) -> String {
+    let mut body = vec![
         ("action".to_owned(), action.to_json()),
         ("nonce".to_owned(), Json::Number(nonce.to_string())),
         ("signature".to_owned(), signature.json()),
         ("vaultAddress".to_owned(), vault.map_or(Json::Null, |vault| Json::String(vault.to_hex()))),
-    ])
-    .compact()
+    ];
+    if let Some(expires_after) = expires_after {
+        body.push(("expiresAfter".to_owned(), Json::Number(expires_after.to_string())));
+    }
+    Json::Object(body).compact()
 }

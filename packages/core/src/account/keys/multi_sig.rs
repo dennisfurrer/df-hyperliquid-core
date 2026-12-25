@@ -3,7 +3,8 @@
 //! `{"authorizedUsers":[..],"threshold":n}` or `null`, written compactly as `@nktkas/hyperliquid`
 //! 0.33.3 writes it, the addresses lowercase and sorted as the venue's Python SDK sorts them. Once
 //! converted, every action of the account must be sent through multi-sig, a change of signers or a
-//! conversion back included; [`MultiSig`](crate::utils::sign::MultiSig) wraps L1 actions only.
+//! conversion back included: [`MultiSig`](crate::utils::sign::MultiSig) wraps both kinds of action.
+//! `userToMultiSigSigners` reads who an account's signers are now.
 
 use crate::account::{ActionKind, Signers};
 use crate::utils::sign::{Field, NonceKey, UserAction, UserSigned};

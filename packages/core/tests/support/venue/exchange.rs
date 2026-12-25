@@ -1,10 +1,14 @@
 //! `/exchange`: every action checked as the venue checks it before an answer comes off the
 //! queue. The nonce must be fresh and inside the venue's window; an L1 action's signer is
-//! recovered from the JSON as posted; a user-signed action must name this network's chain.
+//! recovered from the JSON as posted, its expiry included; a user-signed action must name this
+//! network's chain; a multi-sig action's outer signer is recovered from the signatures as the
+//! venue reads them, which is as numbers.
 
 use df_hyperliquid_core::account::{Signature, recover};
 use df_hyperliquid_core::client::Network;
-use df_hyperliquid_core::utils::sign::l1_digest;
+use df_hyperliquid_core::utils::sign::l1::{agent_digest, connection_id_expiring};
+use df_hyperliquid_core::utils::sign::user_signed::NonceKey;
+use df_hyperliquid_core::utils::sign::{Field, UserSigned};
 use df_hyperliquid_core::utils::{Address, Json, hex};
 
 use super::{Answer, Sent, Venue, ok};
@@ -20,8 +24,10 @@ pub struct Signed {
     pub action: Json,
     pub nonce: u64,
     pub vault: Option<Address>,
-    /// Recovered from an L1 action's signature; `None` for a user-signed action, whose typed
-    /// struct the venue would need per action type.
+    /// `expiresAfter`, for an action posted with one.
+    pub expires_after: Option<u64>,
+    /// Recovered from the signature of an L1 action or a `multiSig`; `None` for a user-signed
+    /// action, whose typed struct the venue would need per action type.
     pub signer: Option<Address>,
     /// `hyperliquidChain`, for a user-signed action.
     pub chain: Option<String>,
@@ -69,9 +75,12 @@ impl Venue {
         );
         assert!(self.actions().iter().all(|earlier| earlier.nonce != nonce), "nonce {nonce} was used before");
         let chain = action.get("hyperliquidChain").and_then(Json::as_str).map(ToOwned::to_owned);
-        let (vault, signer) = if action.get("signatureChainId").is_some() {
+        let expires_after = posted.get("expiresAfter").and_then(Json::as_u64);
+        let multi_sig = action.get("type").and_then(Json::as_str) == Some("multiSig");
+        let (vault, signer) = if action.get("signatureChainId").is_some() && !multi_sig {
             let expected = if self.network == Network::Mainnet { "Mainnet" } else { "Testnet" };
             assert_eq!(chain.as_deref(), Some(expected), "a user-signed action for another chain: {body}");
+            assert!(expires_after.is_none(), "a user-signed action takes no expiry: {body}");
             (None, None)
         } else {
             let vault = match posted.get("vaultAddress") {
@@ -79,20 +88,58 @@ impl Venue {
                 Some(Json::Null) => None,
                 other => panic!("vaultAddress is {other:?}; the venue wants an address or null: {body}"),
             };
-            let packed = action.to_action().unwrap_or_else(|error| panic!("{error}: {body}")).to_msgpack();
-            let digest = l1_digest(&packed, nonce, vault, self.network);
+            let hash = |json: &Json| {
+                let packed = json.to_action().unwrap_or_else(|error| panic!("{error}: {body}")).to_msgpack();
+                connection_id_expiring(&packed, nonce, vault, expires_after)
+            };
+            let digest = if multi_sig {
+                UserSigned::new("multiSig", "HyperliquidTransaction:SendMultiSig", NonceKey::Nonce, nonce)
+                    .field("multiSigActionHash", Field::Bytes32(hash(&as_read(&action))))
+                    .digest(self.network)
+            } else {
+                agent_digest(hash(&action), self.network)
+            };
             let signer = recover(&digest, &signature).unwrap_or_else(|error| panic!("{error}: {body}"));
             if let Some(expected) = self.signer {
                 assert_eq!(signer, expected, "the action as posted recovers to another signer: {body}");
             }
             (vault, Some(signer))
         };
-        self.sent.borrow_mut().push(Sent::Exchange(Signed { action, nonce, vault, signer, chain }));
+        self.sent.borrow_mut().push(Sent::Exchange(Signed { action, nonce, vault, expires_after, signer, chain }));
         failure.unwrap_or_else(|| {
             let answer = self.answers.borrow_mut().pop_front();
             ok(answer.unwrap_or_else(|| panic!("the venue has no answer queued for {body}")))
         })
     }
+}
+
+/// A `multiSig` action as the venue hashes it: without its `type`, and each `r` and `s` read as a
+/// number and written back, so without leading zeros.
+fn as_read(action: &Json) -> Json {
+    let Json::Object(entries) = action else { panic!("{action:?}") };
+    let trimmed = |signature: &Json| match signature {
+        Json::Object(words) => Json::Object(
+            words
+                .iter()
+                .map(|(key, word)| match word {
+                    Json::String(word) => (
+                        key.clone(),
+                        Json::String(format!("0x{}", word.trim_start_matches("0x").trim_start_matches('0'))),
+                    ),
+                    other => (key.clone(), other.clone()),
+                })
+                .collect(),
+        ),
+        other => panic!("a signature is {other:?}"),
+    };
+    let read = |(key, value): &(String, Json)| match (key.as_str(), value) {
+        ("type", _) => None,
+        ("signatures", Json::Array(signatures)) => {
+            Some((key.clone(), Json::Array(signatures.iter().map(trimmed).collect())))
+        }
+        _ => Some((key.clone(), value.clone())),
+    };
+    Json::Object(entries.iter().filter_map(read).collect())
 }
 
 /// `{"r":"0x..","s":"0x..","v":27}`, as `/exchange` reads it.
