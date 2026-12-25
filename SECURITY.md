@@ -10,7 +10,7 @@ df-hyperliquid-core signs orders, transfers and withdrawals with private keys. A
 | 0.2.x | No. 1.0.0 has the same API as 0.2.8, so updating is a version change only |
 | 0.1.x and earlier | No |
 
-A fix ships as a patch release on the latest 1.x minor, with a GitHub security advisory and a [RustSec](https://rustsec.org) advisory when the fault affects users.
+A fix ships as a patch release on the latest 1.x minor, with a GitHub security advisory when the fault affects users.
 
 ## How to report a vulnerability
 
