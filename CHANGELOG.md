@@ -2,7 +2,7 @@
 
 All notable changes to df-hyperliquid-core. Versions follow [semantic versioning](https://semver.org) from 0.1.0.
 
-## Unreleased
+## 1.1.0
 
 Nothing public is removed or renamed. [MIGRATION.md](MIGRATION.md#from-10-to-11) lists what is deprecated and which results are different.
 

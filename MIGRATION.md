@@ -18,7 +18,7 @@ The lists below were made by comparing the public API of each published version,
 ## Update the dependency
 
 ```toml
-df-hyperliquid-core = "0.2"
+df-hyperliquid-core = "1.1"
 ```
 
 The features are unchanged: `sign` and `native` by default, `web` for the browser, `offline` for tests.
