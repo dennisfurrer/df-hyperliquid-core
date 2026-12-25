@@ -202,6 +202,9 @@ fn decimals(coins: &ByCoin<Dec>) -> Value {
     tuples(coins, |value| value.to_wire().into())
 }
 
+/// The least open interest cap, in millionths of the collateral token: one token.
+pub const LEAST_OPEN_INTEREST_CAP: u64 = 1_000_000;
+
 const ZERO: (Dec, &str) = (Dec::ZERO, "0");
 const TEN: (Dec, &str) = (Dec::lit::<0>(10), "10");
 const RATE: Dec = Dec::lit::<2>(1);
@@ -287,11 +290,17 @@ impl PerpDeploy {
     }
 
     /// `setOpenInterestCaps`; `None` removes an asset's custom cap. Caps are in millionths of the
-    /// collateral token, as [`PerpDeploy::SetOpenInterestCaps`] says.
+    /// collateral token, as [`PerpDeploy::SetOpenInterestCaps`] says, and at least 1000000, one token.
+    /// The venue also refuses a cap under half of the asset's open interest.
     pub fn set_open_interest_caps<K: Into<String>>(
         caps: impl IntoIterator<Item = (K, Option<u64>)>,
     ) -> Result<Self, BadDeploy> {
-        Ok(PerpDeploy::SetOpenInterestCaps(by_coin(caps)?))
+        let caps = by_coin(caps)?;
+        if let Some(cap) = caps.values().flatten().find(|cap| **cap < LEAST_OPEN_INTEREST_CAP) {
+            let (what, value) = ("an open interest cap in millionths", cap.to_string());
+            return Err(BadDeploy::OutOfRange { what, least: "1000000", most: "any", value });
+        }
+        Ok(PerpDeploy::SetOpenInterestCaps(caps))
     }
 
     /// `setSubDeployers`, refusing an empty list.

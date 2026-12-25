@@ -216,35 +216,58 @@ impl Standing {
         out
     }
 
-    /// What this account can put on `surface`. `price` is a spot token's
-    /// price in USDC by its name, which only portfolio margin's lending reads.
+    /// What this account can put on `surface`. `price` is a spot token's price in USDC by its name,
+    /// which only portfolio margin's lending reads, and only where the venue's own figure is missing.
     /// A figure past what a `Dec` counts reads as nothing, never as more.
+    ///
+    /// Spot, outcomes and a pooled account's every market draw on the token's balance in spot, listed in
+    /// `collateral` or not. So does a HIP-3 dex on DEX abstraction that posts another token than USDC: the
+    /// venue moves its collateral in from spot and back.
     #[must_use]
     pub fn usable(&self, surface: Surface<'_>, collateral: &Collateral, price: impl Fn(&str) -> Option<Dec>) -> Usable {
         let keeping = self.keeping();
         let token = surface.token(collateral);
-        let balances = self.balances(collateral);
-        let paying = payer(&balances, surface, collateral);
-        let from = match (keeping, paying.map(|balance| &balance.pays), surface) {
-            (Keeping::Unified, _, _) => Source::Unified,
-            (Keeping::Portfolio, _, _) => Source::PortfolioMargin,
-            (_, Some(Pays::UsdcPerps), Surface::Perps { dex }) if !dex.is_empty() => Source::NativePerps,
-            (_, _, Surface::Perps { dex }) => Source::Perps { dex: dex.to_owned() },
-            (_, _, Surface::Spot { .. } | Surface::Outcomes) => Source::Spot,
+        let (free, from) = match (keeping, surface) {
+            (Keeping::Unified, _) => (self.free(token), Source::Unified),
+            (Keeping::Portfolio, _) => (self.free(token), Source::PortfolioMargin),
+            (_, Surface::Spot { .. } | Surface::Outcomes) => (self.free(token), Source::Spot),
+            (Keeping::Native, Surface::Perps { dex }) if !dex.is_empty() && token != USDC_INDEX => {
+                (self.free(token), Source::Spot)
+            }
+            (_, Surface::Perps { dex }) => {
+                let balances = self.balances(collateral);
+                let paying = payer(&balances, surface, collateral);
+                let from = match paying.map(|balance| &balance.pays) {
+                    Some(Pays::UsdcPerps) if !dex.is_empty() => Source::NativePerps,
+                    _ => Source::Perps { dex: dex.to_owned() },
+                };
+                (paying.map_or(Dec::ZERO, |balance| balance.available), from)
+            }
         };
-        let free = paying.map_or(Dec::ZERO, |balance| balance.available);
-        let borrowable = match (keeping, token == USDC_INDEX) {
-            (Keeping::Portfolio, true) => self.borrowable(&price),
+        let borrowable = match (keeping, token) {
+            (Keeping::Portfolio, USDC_INDEX) => self.borrowable(&price),
+            (Keeping::Portfolio, _) => self.lent(token).unwrap_or(Dec::ZERO),
             _ => Dec::ZERO,
         };
         let amount = free.checked_add(borrowable).unwrap_or(free);
         Usable { amount, token, from, borrowable }
     }
 
-    /// What portfolio margin would lend in USDC now: each eligible token's total at `price` and its
-    /// loan-to-value (the row's own `ltv`, else [`LTV`]), less what is owed already, at most what USDC
-    /// has free after maintenance where the venue says, and nothing once liquidatable. Nothing on any
-    /// other mode.
+    /// The venue's own figure for what portfolio margin would lend in `token`; nothing once
+    /// liquidatable, and `None` where its row does not say.
+    fn lent(&self, token: u32) -> Option<Dec> {
+        let spot = self.spot.as_ref()?;
+        match spot.risk() {
+            Risk::Liquidatable => Some(Dec::ZERO),
+            _ => spot.balance(token)?.borrowable(),
+        }
+    }
+
+    /// What portfolio margin would lend in USDC now: the venue's own figure where USDC's row says it
+    /// ([`SpotBalance::borrowable`](crate::account::holdings::spot::SpotBalance::borrowable)). Else each
+    /// eligible token's total at `price` and its loan-to-value (the row's own `ltv`, else [`LTV`]), less
+    /// what is owed already and at most what USDC has free after maintenance where the venue says that.
+    /// Nothing once liquidatable, and nothing on any other mode.
     #[must_use]
     pub fn borrowable(&self, price: &impl Fn(&str) -> Option<Dec>) -> Dec {
         let Some(spot) = self.spot.as_ref().filter(|_| self.keeping() == Keeping::Portfolio) else {
@@ -252,6 +275,9 @@ impl Standing {
         };
         if spot.risk() == Risk::Liquidatable {
             return Dec::ZERO;
+        }
+        if let Some(lent) = self.lent(USDC_INDEX) {
+            return lent;
         }
         let rows = || spot.balances.iter().filter(|row| !row.is_outcome());
         let room = rows()

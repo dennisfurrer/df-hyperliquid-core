@@ -445,6 +445,26 @@
       "actionHash": "0x6040be259b7abd4b0d91a082d410e5ce3d2aa0f5b0e018348d63a43e1d03fe3d"
     },
     {
+      "name": "agentSendAsset.fromSubAccount",
+      "isTestnet": false,
+      "action": {
+        "type": "agentSendAsset",
+        "destination": "0x0d1d9635d0640821d15e323ac8adadfa9c111414",
+        "sourceDex": "spot",
+        "destinationDex": "",
+        "token": "USDC:0x6d1e7cde53ba9467b783cb7c530ce054",
+        "amount": "1.5",
+        "fromSubAccount": "0x0d1d9635d0640821d15e323ac8adadfa9c111414",
+        "nonce": 1790412105001
+      },
+      "signature": {
+        "r": "0x35bbcbe20a90cf76af0de471a3e53a6cae39518a8db3d36b8cd41c31128defb6",
+        "s": "0x488401e991f30101520864f6f1363b469116e10d57bcedb44359aeb1d5923d91",
+        "v": 28
+      },
+      "actionHash": "0xef4db187bf8c0d8116e817263b6b2a55caec516e37e9eb5bd171d3b510535248"
+    },
+    {
       "name": "order.subBuilders",
       "isTestnet": false,
       "action": {
@@ -1020,6 +1040,26 @@
       "actionHash": "0x6040be259b7abd4b0d91a082d410e5ce3d2aa0f5b0e018348d63a43e1d03fe3d"
     },
     {
+      "name": "agentSendAsset.fromSubAccount",
+      "isTestnet": true,
+      "action": {
+        "type": "agentSendAsset",
+        "destination": "0x0d1d9635d0640821d15e323ac8adadfa9c111414",
+        "sourceDex": "spot",
+        "destinationDex": "",
+        "token": "USDC:0x6d1e7cde53ba9467b783cb7c530ce054",
+        "amount": "1.5",
+        "fromSubAccount": "0x0d1d9635d0640821d15e323ac8adadfa9c111414",
+        "nonce": 1790412105001
+      },
+      "signature": {
+        "r": "0xa8a06e91e9ed5c0537eb52debf08d109dc173491e5baa7557a31216be04751b3",
+        "s": "0x6b15f8bcbc0e98058d744433f2f59aaee9dee45450725cdb5b6a20ba0ab69c5e",
+        "v": 28
+      },
+      "actionHash": "0xef4db187bf8c0d8116e817263b6b2a55caec516e37e9eb5bd171d3b510535248"
+    },
+    {
       "name": "order.subBuilders",
       "isTestnet": true,
       "action": {
@@ -1224,6 +1264,23 @@
       }
     },
     {
+      "name": "usdClassTransfer.forSubAccount",
+      "isTestnet": false,
+      "action": {
+        "type": "usdClassTransfer",
+        "signatureChainId": "0xa4b1",
+        "hyperliquidChain": "Mainnet",
+        "amount": "12.5 subaccount:0x0d1d9635d0640821d15e323ac8adadfa9c111414",
+        "toPerp": true,
+        "nonce": 1790412105001
+      },
+      "signature": {
+        "r": "0x90ee88c08e96f2a56d9926ec30182a569e5f02826234884137f30d23aae65394",
+        "s": "0x590995b59c78fddffeb4a886dcecb5a3dad31496f3fe4f64b790af29bdf255bd",
+        "v": 28
+      }
+    },
+    {
       "name": "linkStakingUser.request",
       "isTestnet": true,
       "action": {
@@ -1288,6 +1345,23 @@
         "r": "0xa1021573fc85f33beee63a02742cb63615cd4cbfb00b1a6f0c08fa9e2a7ecfd7",
         "s": "0x0d8607186a14cfd424902c7560b718d6d99013b05c94e94501f7a1e88cf64dbd",
         "v": 27
+      }
+    },
+    {
+      "name": "usdClassTransfer.forSubAccount",
+      "isTestnet": true,
+      "action": {
+        "type": "usdClassTransfer",
+        "signatureChainId": "0x66eee",
+        "hyperliquidChain": "Testnet",
+        "amount": "12.5 subaccount:0x0d1d9635d0640821d15e323ac8adadfa9c111414",
+        "toPerp": true,
+        "nonce": 1790412105001
+      },
+      "signature": {
+        "r": "0x7ba649b332e41d740ab2f31a8e793927a9af20b2942c7589eaf031d36c09f69c",
+        "s": "0x5b00dd11f94cb68245d6a7d77354c08d3aab074f3b018355afd59a4754cf193d",
+        "v": 28
       }
     }
   ],

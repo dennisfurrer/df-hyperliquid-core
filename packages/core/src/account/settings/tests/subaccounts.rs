@@ -79,49 +79,55 @@ fn a_subaccount_is_read_at_its_own_address_with_its_own_states_and_traded_as_the
     );
 }
 
-/// A subaccount's spot and HIP-4 orders, moves between its ledgers, approvals and a scheduled
-/// cancel are refused rather than done as the master.
+/// A subaccount trades on every market, splits and merges, schedules a cancel and moves its own
+/// balances, as the docs say. Its approvals, what is the master's own, and what only its own key could
+/// sign are refused rather than done as the master.
 #[test]
 fn what_a_subaccount_refuses_is_data() {
     let sub = sub();
-    let refused = |kind: ActionKind, market: Option<AssetKind>| sub.refuses(kind, market);
-    for market in [AssetKind::Perp, AssetKind::Hip3Perp] {
+    let every = [AssetKind::Perp, AssetKind::Hip3Perp, AssetKind::Spot, AssetKind::Outcome].map(Some);
+    for market in every.into_iter().chain([None]) {
         for kind in [ActionKind::Order, ActionKind::Modify, ActionKind::BatchModify, ActionKind::TwapOrder] {
-            assert_eq!(refused(kind, Some(market)), None, "{kind} on {market:?}");
+            assert_eq!(sub.refuses(kind, market), None, "{kind} on {market:?}");
         }
     }
-    for kind in [
+    let does = [
         ActionKind::Cancel,
         ActionKind::CancelByCloid,
         ActionKind::TwapCancel,
         ActionKind::UpdateLeverage,
         ActionKind::UpdateIsolatedMargin,
         ActionKind::Noop,
+        ActionKind::ScheduleCancel,
+        ActionKind::UserOutcome,
+        ActionKind::UsdClassTransfer,
+        ActionKind::SendAsset,
+        ActionKind::AgentSendAsset,
         ActionKind::UserSetAbstraction,
         ActionKind::AgentSetAbstraction,
-    ] {
-        assert_eq!(refused(kind, None), None, "{kind}");
-    }
-    assert_eq!(refused(ActionKind::Order, Some(AssetKind::Spot)), Some(SubRefusal::Spot));
-    assert_eq!(refused(ActionKind::Order, Some(AssetKind::Outcome)), Some(SubRefusal::Outcome));
-    assert_eq!(refused(ActionKind::Order, None), Some(SubRefusal::MarketUnknown));
-    assert_eq!(refused(ActionKind::UserOutcome, None), Some(SubRefusal::Outcome));
-    for kind in [ActionKind::UsdClassTransfer, ActionKind::AgentSendAsset] {
-        assert_eq!(refused(kind, None), Some(SubRefusal::LedgerMove), "{kind}");
-    }
-    for kind in [ActionKind::ApproveAgent, ActionKind::ApproveBuilderFee] {
-        assert_eq!(refused(kind, None), Some(SubRefusal::Approval), "{kind}");
-    }
-    assert_eq!(refused(ActionKind::ScheduleCancel, None), Some(SubRefusal::ScheduleCancel));
-    for kind in [ActionKind::CreateSubAccount, ActionKind::SubAccountTransfer, ActionKind::SubAccountSpotTransfer] {
-        assert_eq!(refused(kind, None), Some(SubRefusal::MastersOwn), "{kind}");
-    }
-    for kind in [ActionKind::UsdSend, ActionKind::SpotSend, ActionKind::Withdraw3, ActionKind::SendAsset] {
-        assert_eq!(refused(kind, None), Some(SubRefusal::NoKey), "{kind}");
+    ];
+    let (approves, masters_own, no_key) = (
+        [ActionKind::ApproveAgent, ActionKind::ApproveBuilderFee],
+        [
+            ActionKind::CreateSubAccount,
+            ActionKind::SubAccountModify,
+            ActionKind::SubAccountTransfer,
+            ActionKind::SubAccountSpotTransfer,
+        ],
+        [ActionKind::UsdSend, ActionKind::SpotSend, ActionKind::Withdraw3],
+    );
+    let expected = does
+        .map(|kind| (kind, None))
+        .into_iter()
+        .chain(approves.map(|kind| (kind, Some(SubRefusal::Approval))))
+        .chain(masters_own.map(|kind| (kind, Some(SubRefusal::MastersOwn))))
+        .chain(no_key.map(|kind| (kind, Some(SubRefusal::NoKey))));
+    for (kind, refusal) in expected {
+        assert_eq!(sub.refuses(kind, None), refusal, "{kind}");
     }
     let own = AccountRef::own(address(UNIFIED));
     assert!(ActionKind::all().iter().all(|kind| own.refuses(*kind, Some(AssetKind::Spot)).is_none()));
-    assert_eq!(SubRefusal::Spot.to_string(), "a subaccount places no spot orders here");
+    assert_eq!(SubRefusal::NoKey.to_string(), "a subaccount has no key of its own to sign this");
 }
 
 /// The official Python SDK, signing for subaccount `0x1719...75ea`: what a subaccount may do,

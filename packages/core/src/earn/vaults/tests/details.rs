@@ -84,6 +84,14 @@ fn vault_details_read_their_relationship_their_leader_s_row_and_their_floats_as_
     assert_eq!(strategy.relationship, Relationship::Child);
     assert_eq!(strategy.followers.iter().map(|follower| follower.user).collect::<Vec<_>>(), [None]);
     assert_eq!(all["mainnetGrowi"].relationship, Relationship::Normal);
+    for (said, read) in [
+        (r#"{"type":"strategy","data":{"weights":[1,2]}}"#, Some(Relationship::Other("strategy".to_owned()))),
+        (r#"{"type":"normal","data":null}"#, Some(Relationship::Normal)),
+        (r#"{"type":"parent"}"#, None),
+        (r#"{"type":"parent","data":{"childAddresses":["0x01"]}}"#, None),
+    ] {
+        assert_eq!(serde_json::from_str::<Relationship>(said).ok(), read, "{said}");
+    }
     assert!(all.values().all(VaultDetails::takes_deposits));
 
     let testnet = &all["testnetHlp"];

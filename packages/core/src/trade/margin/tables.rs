@@ -54,15 +54,15 @@ impl MarginTable {
     }
 
     /// The most leverage a position of `notional` may take: the tier with the
-    /// highest lower bound at or under it. A short's notional counts as its
-    /// size. The docs do not say which tier a notional exactly on a bound
-    /// falls in; here it is the higher one, the bound being its lower.
+    /// highest lower bound under it. A short's notional counts as its size. A
+    /// notional exactly on a bound is still in the tier below, as the docs'
+    /// tables have it: `0-150M` at 40x, `>150M` at 20x.
     #[must_use]
     pub fn max_leverage_at(&self, notional: Dec) -> Option<u32> {
         let notional = notional.abs();
         self.margin_tiers
             .iter()
-            .filter(|tier| tier.lower_bound <= notional)
+            .filter(|tier| tier.lower_bound < notional || tier.lower_bound.is_zero())
             .max_by_key(|tier| tier.lower_bound)
             .map(|tier| tier.max_leverage)
     }

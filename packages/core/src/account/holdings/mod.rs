@@ -1,11 +1,12 @@
 //! What an account holds: each perp dex's clearinghouse, spot balances, what an order on one perp
-//! may take, how its mode keeps the balances, what an order can draw on, what it is all worth, and
-//! the outcome sides held.
+//! may take, how its mode keeps the balances, what an order can draw on, how near liquidation a unified
+//! account stands, what it is all worth, and the outcome sides held.
 
 pub mod active;
 pub mod keeping;
 pub mod outcomes;
 pub mod perps;
+mod ratio;
 pub mod spot;
 pub mod standing;
 pub mod usable;

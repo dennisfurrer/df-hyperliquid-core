@@ -59,8 +59,8 @@ fn on_its_side(side: Side, tpsl: Tpsl, trigger: Dec, entry: Dec) -> bool {
     }
 }
 
-/// An entry's take profit and stop loss: each on its side of the entry, worth the minimum at its
-/// trigger, reduce only and the other way.
+/// An entry's take profit and stop loss: each on its side of the entry once its trigger is on the
+/// market's grid, worth the minimum there, reduce only and the other way.
 pub(crate) fn attach(
     market: &Market,
     side: Side,
@@ -72,10 +72,11 @@ pub(crate) fn attach(
     let mut exits = Vec::new();
     for (tpsl, exit) in [(Tpsl::TakeProfit, take_profit), (Tpsl::StopLoss, stop_loss)] {
         let Some(exit) = exit else { continue };
-        if !on_its_side(side, tpsl, exit.trigger, entry) {
-            return Err(Refusal::ExitSide { tpsl, trigger: exit.trigger, entry });
+        let trigger = trigger_on(market.grid(), exit.trigger)?;
+        if !on_its_side(side, tpsl, trigger, entry) {
+            return Err(Refusal::ExitSide { tpsl, trigger, entry });
         }
-        at_least(size, trigger_on(market.grid(), exit.trigger)?, MINIMUM_ORDER_VALUE)?;
+        at_least(size, trigger, MINIMUM_ORDER_VALUE)?;
         exits.push(exit_order(market, side.other(), size, tpsl, exit)?);
     }
     Ok(exits)

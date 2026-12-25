@@ -5,7 +5,8 @@
 
 use crate::client::{ApiError, Transport, info, info_request, user_request};
 use crate::utils::{Address, Dec, Figure, Json, Round, USDC_DECIMALS};
-use serde::Deserialize;
+use serde::de::Error as _;
+use serde::{Deserialize, Deserializer};
 
 /// `{"type":"vaultDetails","vaultAddress":..,"user"?:..}`: with `user`, the
 /// answer carries that follower's state.
@@ -100,21 +101,47 @@ pub struct VaultDetails {
 
 /// `{"type":"parent","data":{"childAddresses":[..]}}`, `{"type":"child"}` or
 /// `{"type":"normal"}`.
-#[derive(Debug, Clone, PartialEq, Eq, Default, Deserialize)]
-#[serde(tag = "type", content = "data", rename_all = "camelCase")]
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
 #[non_exhaustive]
 pub enum Relationship {
     /// A vault anyone may follow, led by a person.
     #[default]
     Normal,
     /// Leads the strategy vaults it lists (HLP).
-    #[serde(rename_all = "camelCase")]
     Parent {
         /// The strategy vaults' addresses (`childAddresses`).
         child_addresses: Vec<Address>,
     },
     /// One of a parent's strategies, led by the parent itself.
     Child,
+    /// A type this build does not know, as the venue writes it.
+    Other(String),
+}
+
+impl<'de> Deserialize<'de> for Relationship {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        #[derive(Deserialize)]
+        struct Said {
+            #[serde(rename = "type")]
+            kind: String,
+            #[serde(default)]
+            data: Option<Json>,
+        }
+        let Said { kind, data } = Said::deserialize(deserializer)?;
+        Ok(match kind.as_str() {
+            "normal" => Relationship::Normal,
+            "child" => Relationship::Child,
+            "parent" => {
+                let listed = data.as_ref().and_then(|data| data.get("childAddresses")).and_then(Json::as_array);
+                let addresses = listed.ok_or_else(|| D::Error::missing_field("childAddresses"))?.iter().map(|child| {
+                    let text = child.as_str().ok_or_else(|| D::Error::custom("a child address is text"))?;
+                    text.parse::<Address>().map_err(D::Error::custom)
+                });
+                Relationship::Parent { child_addresses: addresses.collect::<Result<_, _>>()? }
+            }
+            _ => Relationship::Other(kind),
+        })
+    }
 }
 
 impl VaultDetails {

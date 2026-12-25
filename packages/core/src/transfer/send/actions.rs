@@ -148,10 +148,13 @@ impl UserAction for UsdSend {
     }
 }
 
-/// `usdClassTransfer`: USDC between the account's own spot and perp balances.
+/// `usdClassTransfer`: USDC between the account's own spot and perp balances, or one of its
+/// subaccounts'.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct UsdClassTransfer {
     amount: Amount,
+    /// The amount and the subaccount it moves in, as one text.
+    for_sub_account: Option<String>,
     to_perp: bool,
     nonce: u64,
 }
@@ -163,14 +166,23 @@ impl UsdClassTransfer {
     /// USDC to the perp balance when `to_perp`, else to spot, signed at `nonce`.
     #[must_use]
     pub const fn new(amount: Amount, to_perp: bool, nonce: u64) -> UsdClassTransfer {
-        UsdClassTransfer { amount, to_perp, nonce }
+        UsdClassTransfer { amount, for_sub_account: None, to_perp, nonce }
+    }
+
+    /// Between one of the account's subaccounts' own balances rather than the account's. The venue reads
+    /// the subaccount after the amount: `"1 subaccount:0x.."`.
+    #[must_use]
+    pub fn for_sub_account(mut self, sub_account: Address) -> UsdClassTransfer {
+        self.for_sub_account = Some(format!("{} subaccount:{}", self.amount.as_str(), sub_account.to_hex()));
+        self
     }
 }
 
 impl UserAction for UsdClassTransfer {
     fn user_signed(&self) -> UserSigned<'_> {
+        let amount = self.for_sub_account.as_deref().unwrap_or_else(|| self.amount.as_str());
         UserSigned::new("usdClassTransfer", "HyperliquidTransaction:UsdClassTransfer", NonceKey::Nonce, self.nonce)
-            .field("amount", Field::String(self.amount.as_str()))
+            .field("amount", Field::String(amount))
             .field("toPerp", Field::Bool(self.to_perp))
     }
 }
@@ -247,11 +259,12 @@ impl UserAction for SpotOut {
 }
 
 /// `agentSendAsset`: `sendAsset`'s fields as an L1 action, which an agent signs for its master.
-/// The destination is the account itself, so it only moves between the account's own balances.
-/// The action carries its nonce and is signed with that same nonce.
+/// The destination is the account itself, so it only moves between the account's own balances, or
+/// one of its subaccounts' own. The action carries its nonce and is signed with that same nonce.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AgentSendAsset {
     account: Address,
+    from_sub_account: bool,
     source_dex: String,
     destination_dex: String,
     token: String,
@@ -276,12 +289,22 @@ impl AgentSendAsset {
     ) -> AgentSendAsset {
         AgentSendAsset {
             account,
+            from_sub_account: false,
             source_dex: source_dex.to_owned(),
             destination_dex: destination_dex.to_owned(),
             token: token.to_owned(),
             amount,
             nonce,
         }
+    }
+
+    /// Between the balances of `sub_account`, one of the account's subaccounts, rather than the
+    /// account's own: it is both the source and the destination, which the venue wants to be the same.
+    #[must_use]
+    pub const fn from_sub_account(mut self, sub_account: Address) -> AgentSendAsset {
+        self.account = sub_account;
+        self.from_sub_account = true;
+        self
     }
 
     /// The nonce inside the action, which is also the one it is signed with.
@@ -306,7 +329,7 @@ impl L1Action for AgentSendAsset {
             .put("destinationDex", self.destination_dex.clone())
             .put("token", self.token.clone())
             .put("amount", self.amount.as_str().to_owned())
-            .put("fromSubAccount", "")
+            .put("fromSubAccount", if self.from_sub_account { self.account.to_hex() } else { String::new() })
             .put("nonce", self.nonce)
     }
 }

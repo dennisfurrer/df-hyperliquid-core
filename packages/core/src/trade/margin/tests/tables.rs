@@ -18,7 +18,7 @@ fn btc() -> MarginTable {
 }
 
 #[test]
-fn a_notional_falls_in_the_highest_tier_it_reaches() {
+fn a_notional_falls_in_the_highest_tier_it_is_past() {
     let table = btc();
     assert_eq!(table.description, "tiered 40x");
     assert_eq!(
@@ -28,13 +28,13 @@ fn a_notional_falls_in_the_highest_tier_it_reaches() {
             MarginTier { lower_bound: million(150), max_leverage: 20 }
         ]
     );
-    for (notional, most) in
-        [(Dec::ZERO, 40), (million(150).checked_sub(Dec::ONE).unwrap(), 40), (million(150), 20), (million(-200), 20)]
+    let past = million(150).checked_add(Dec::ONE).unwrap();
+    for (notional, most) in [(Dec::ZERO, 40), (million(150), 40), (past, 20), (million(-150), 40), (million(-200), 20)]
     {
         assert_eq!(
             table.max_leverage_at(notional),
             Some(most),
-            "{notional}: a bound is its tier's lower, a short counts its size"
+            "{notional}: a bound is the end of the tier below, a short counts its size"
         );
     }
     assert_eq!(MarginTable::flat(5).max_leverage_at(million(10_000)), Some(5));

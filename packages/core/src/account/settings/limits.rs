@@ -108,23 +108,23 @@ pub struct RateLimit {
     /// USDC traded since the address began: what buys its cap.
     #[serde(rename = "cumVlm")]
     pub volume: Dec,
-    /// Requests sent so far (`nRequestsUsed`), throttled ones included.
+    /// Requests sent so far (`nRequestsUsed`), throttled ones included, less those bought.
     #[serde(rename = "nRequestsUsed")]
     pub used: u64,
     /// The requests the address may send before it is throttled (`nRequestsCap`).
     #[serde(rename = "nRequestsCap")]
     pub cap: u64,
-    /// Bought with `reserveRequestWeight`.
+    /// Bought with `reserveRequestWeight` and not used yet.
     #[serde(rename = "nRequestsSurplus", default)]
     pub surplus: u64,
 }
 
 impl RateLimit {
-    /// What is left before the address is throttled; never a wrapped total,
+    /// What is left before the address is throttled, bought requests included; never a wrapped total,
     /// since throttled requests still count.
     #[must_use]
     pub const fn remaining(&self) -> u64 {
-        self.cap.saturating_sub(self.used)
+        self.cap.saturating_sub(self.used).saturating_add(self.surplus)
     }
 
     /// Whether the address has used its cap, so it may send one request every

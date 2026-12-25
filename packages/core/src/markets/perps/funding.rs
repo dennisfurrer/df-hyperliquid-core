@@ -1,6 +1,7 @@
 //! Funding: settled rates (`fundingHistory`), an account's payments (`userFunding`) and the next
 //! predicted rates (`predictedFundings`). Both histories answer at most [`FUNDING_PAGE`] rows, so a
-//! long range is read in windows ([`funding_windows`]) or pages ([`next_page`]).
+//! long range is read in pages ([`funding_history_range`], [`next_page`]), or in windows a caller reads
+//! at the same time ([`funding_windows`]).
 
 use crate::client::{ApiError, Transport, info, info_request};
 use crate::utils::dec::MAX_SCALE;
@@ -52,17 +53,24 @@ pub async fn funding_history(
     info(transport, funding_history_request(coin, start_ms, end_ms)).await
 }
 
-/// One perp's settlements over a range of any length: one read per [`FUNDING_WINDOW_MS`], oldest
-/// first, the answers merged.
+/// One perp's settlements over a range of any length, oldest first: a read answers the oldest
+/// [`FUNDING_PAGE`] from its start, and a full one is followed by a read from just past its last
+/// settlement, as the docs say. Time before the perp was listed costs no read of its own.
 pub async fn funding_history_range(
     transport: &impl Transport,
     coin: &str,
     start_ms: u64,
     end_ms: u64,
 ) -> Result<Vec<FundingRate>, ApiError> {
-    let mut read = Vec::new();
-    for (from, to) in funding_windows(start_ms, end_ms) {
-        read.push(funding_history(transport, coin, from, Some(to)).await?);
+    let (mut read, mut from) = (Vec::new(), start_ms);
+    while from <= end_ms {
+        let page = funding_history(transport, coin, from, Some(end_ms)).await?;
+        let last = page.iter().map(|rate| rate.time).max().filter(|_| page.len() >= FUNDING_PAGE);
+        read.push(page);
+        match last.and_then(|last| last.checked_add(1)).filter(|next| *next > from) {
+            Some(next) => from = next,
+            None => break,
+        }
     }
     Ok(merge_rates(start_ms, end_ms, read))
 }

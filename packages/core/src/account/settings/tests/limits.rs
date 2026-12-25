@@ -39,6 +39,18 @@ fn the_cap_is_ten_thousand_and_one_more_for_every_usdc_traded() {
     assert_eq!((RateLimit::default().remaining(), THROTTLED_EVERY_MS), (0, 10_000), "one request every ten seconds");
 }
 
+/// The docs: `nRequestsUsed` is what was sent less what was bought, and `nRequestsSurplus` what was
+/// bought and not used, so bought requests come on top of the cap.
+#[test]
+fn bought_requests_are_left_on_top_of_the_cap() {
+    for (used, surplus, left) in [(0, 5_000, 15_000), (12_000, 0, 0), (9_999, 0, 1)] {
+        let limit: RateLimit = read(&format!(
+            r#"{{"cumVlm":"0.0","nRequestsUsed":{used},"nRequestsCap":10000,"nRequestsSurplus":{surplus}}}"#
+        ));
+        assert_eq!((limit.remaining(), limit.is_throttled()), (left, left == 0), "{used} used, {surplus} bought");
+    }
+}
+
 /// More requests are earned by trading a USDC each or bought for 0.0005 USDC each from the perps
 /// balance; a batch of `n` orders or cancels is one request to the IP and `n` to the address.
 #[test]

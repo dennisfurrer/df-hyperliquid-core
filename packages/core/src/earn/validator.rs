@@ -28,8 +28,8 @@ pub struct ValidatorProfile {
     /// Whether the validator refuses delegations.
     pub delegations_disabled: bool,
     /// The commission in basis points: 1 is 0.01%, 500 is 5%, 10000 (the most) is 100%.
-    /// `validatorSummaries` shows it divided by 10000. Once registered it can only be lowered.
-    /// Confirmed against mainnet registers and `validatorSummaries`.
+    /// `validatorSummaries` shows it divided by 10000. Once registered it can be lowered, and raised only
+    /// to 1% (100) or less. Confirmed against mainnet registers and `validatorSummaries`.
     pub commission_bps: u64,
     /// The address that signs for the validator node.
     pub signer: Address,
@@ -65,7 +65,7 @@ pub struct ProfileChange {
     /// Whether the validator refuses delegations (`disable_delegations`).
     pub disable_delegations: Option<bool>,
     /// The new commission (`commission_bps`) in basis points: 1 is 0.01%, 10000 is 100%. The
-    /// venue refuses a raise; it can only be lowered.
+    /// venue refuses a raise to more than 1% (100).
     pub commission_bps: Option<u64>,
     /// The new address that signs for the validator node.
     pub signer: Option<Address>,

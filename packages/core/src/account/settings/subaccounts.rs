@@ -1,6 +1,6 @@
 //! Subaccounts: `createSubAccount`, `subAccountModify` (a new name), `subAccountTransfer` (perp USDC),
 //! `subAccountSpotTransfer` (any spot token) and the `subAccounts` read. A subaccount is a user of its
-//! own with no key: it is read at its own address, and the master's agent trades its perps with it as
+//! own with no key: it is read at its own address, and the master's key or agent trades with it as
 //! `vaultAddress`. Its state on every dex is
 //! [`sub_account_states`](crate::account::settings::sub_account_states).
 
@@ -28,22 +28,29 @@ pub struct AccountRef {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, thiserror::Error)]
 #[non_exhaustive]
 pub enum SubRefusal {
-    /// A spot order.
+    /// No longer given: a subaccount places spot orders, as `vaultAddress`.
+    #[deprecated(since = "1.1.0", note = "a subaccount's spot orders are not refused")]
     #[error("a subaccount places no spot orders here")]
     Spot,
-    /// A HIP-4 order, split or merge.
+    /// No longer given: a subaccount places HIP-4 orders and splits and merges, as `vaultAddress`.
+    #[deprecated(since = "1.1.0", note = "a subaccount's HIP-4 orders, splits and merges are not refused")]
     #[error("a subaccount places no HIP-4 orders and splits or merges nothing here")]
     Outcome,
-    /// An order-like action that names no market cannot be told apart.
+    /// No longer given: a subaccount trades on every market.
+    #[deprecated(since = "1.1.0", note = "a subaccount's orders are not refused by their market")]
     #[error("a subaccount's order names its market, since its spot and HIP-4 orders are refused")]
     MarketUnknown,
-    /// A move between the subaccount's own balances: `usdClassTransfer` or `agentSendAsset`.
+    /// No longer given: its master moves its balances with
+    /// [`UsdClassTransfer::for_sub_account`](crate::transfer::UsdClassTransfer::for_sub_account), and an
+    /// agent with [`AgentSendAsset::from_sub_account`](crate::transfer::AgentSendAsset::from_sub_account).
+    #[deprecated(since = "1.1.0", note = "`usdClassTransfer` and `agentSendAsset` name the subaccount")]
     #[error("a subaccount moves nothing between its own ledgers here")]
     LedgerMove,
     /// An approval: `approveAgent` or `approveBuilderFee`.
     #[error("a subaccount approves nothing: its master's agent signs for it")]
     Approval,
-    /// Setting the dead man's switch (`scheduleCancel`).
+    /// No longer given: a subaccount schedules its cancel, as `vaultAddress`.
+    #[deprecated(since = "1.1.0", note = "a subaccount's `scheduleCancel` is not refused")]
     #[error("a subaccount schedules no cancel here")]
     ScheduleCancel,
     /// Opening a subaccount, and moving money in and out of one, is the
@@ -93,29 +100,22 @@ impl AccountRef {
         self.owner
     }
 
-    /// Why this account does not do `kind`, or `None` when it may. An
-    /// order-like action (`order`, `modify`, `batchModify`, `twapOrder`) names
-    /// its `market`. The master's own account refuses nothing here.
+    /// Why this account does not do `kind`, or `None` when it may. An L1 action is done for a
+    /// subaccount by posting it with [`AccountRef::vault_address`], as the exchange endpoint docs say of
+    /// every one of them. `sendAsset`, `agentSendAsset`, `usdClassTransfer` and `userSetAbstraction` name
+    /// the subaccount inside the action instead. `market` changes nothing: a subaccount trades perps,
+    /// spot and outcomes. The master's own account refuses nothing here.
     #[must_use]
     pub fn refuses(&self, kind: ActionKind, market: Option<AssetKind>) -> Option<SubRefusal> {
+        let _ = market;
         self.sub?;
         match kind {
-            ActionKind::Order | ActionKind::Modify | ActionKind::BatchModify | ActionKind::TwapOrder => match market {
-                Some(AssetKind::Perp | AssetKind::Hip3Perp) => None,
-                Some(AssetKind::Spot) => Some(SubRefusal::Spot),
-                Some(AssetKind::Outcome) => Some(SubRefusal::Outcome),
-                None => Some(SubRefusal::MarketUnknown),
-            },
-            ActionKind::UserOutcome => Some(SubRefusal::Outcome),
-            ActionKind::UsdClassTransfer | ActionKind::AgentSendAsset => Some(SubRefusal::LedgerMove),
             ActionKind::ApproveAgent | ActionKind::ApproveBuilderFee => Some(SubRefusal::Approval),
-            ActionKind::ScheduleCancel => Some(SubRefusal::ScheduleCancel),
             ActionKind::CreateSubAccount
             | ActionKind::SubAccountModify
             | ActionKind::SubAccountTransfer
             | ActionKind::SubAccountSpotTransfer => Some(SubRefusal::MastersOwn),
-            // The docs: `userSetAbstraction`'s user "can be a sub-account of the user".
-            ActionKind::UserSetAbstraction => None,
+            ActionKind::SendAsset | ActionKind::UsdClassTransfer | ActionKind::UserSetAbstraction => None,
             user_signed if user_signed.is_user_signed() => Some(SubRefusal::NoKey),
             _ => None,
         }

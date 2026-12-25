@@ -7,7 +7,7 @@
 use crate::account::{ActionKind, Signers};
 use crate::trade::orders::Side;
 use crate::utils::sign::{L1Action, Map, Value};
-use crate::utils::{Asset, Dec};
+use crate::utils::{Asset, AssetKind, Dec};
 
 /// How far the price may fall back from its best before the stop fires.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -43,12 +43,15 @@ pub enum BadTrailingStop {
     /// The size is not positive; the size given.
     #[error("a trailing stop's size is positive, not {0}")]
     Size(Dec),
-    /// The retracement is not positive, or a percent is 100 or more; the figure given.
-    #[error("a retracement is positive, and a percent is under 100: {0}")]
+    /// The retracement is not positive, or a sell's percent is 100 or more; the figure given.
+    #[error("a retracement is positive, and a sell's percent is under 100: {0}")]
     Retracement(Dec),
     /// The activation price is not positive; the price given.
     #[error("an activation price is positive, not {0}")]
     Activation(Dec),
+    /// The asset is no perp; the asset given.
+    #[error("a trailing stop is for perps alone, and asset {} is none", .0.id())]
+    NotAPerp(Asset),
 }
 
 /// A stop that trails the best price by its [`Retracement`]. Size and prices go on the wire
@@ -67,13 +70,18 @@ impl TrailingStop {
     /// L1: an agent may sign it for its master.
     pub const KEY: Signers = ActionKind::TrailingStop.signers();
 
-    /// `size` of `asset`, trading `side` when the price falls back from its best by `retracement`.
+    /// `size` of `asset`, a perp on any dex, trading `side` when the price falls back from its best by
+    /// `retracement`: a sell fires that far under the highest mark price, a buy that far over the lowest.
     pub fn new(asset: Asset, side: Side, size: Dec, retracement: Retracement) -> Result<TrailingStop, BadTrailingStop> {
+        if !matches!(asset.kind(), AssetKind::Perp | AssetKind::Hip3Perp) {
+            return Err(BadTrailingStop::NotAPerp(asset));
+        }
         if !size.is_positive() {
             return Err(BadTrailingStop::Size(size));
         }
         let figure = retracement.figure();
-        let too_far = matches!(retracement, Retracement::Percent(_)) && figure >= Dec::from_int(100);
+        let percent = matches!(retracement, Retracement::Percent(_));
+        let too_far = percent && side == Side::Sell && figure >= Dec::from_int(100);
         if !figure.is_positive() || too_far {
             return Err(BadTrailingStop::Retracement(figure));
         }

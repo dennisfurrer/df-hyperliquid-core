@@ -76,7 +76,9 @@ impl SpotState {
         self.token_to_available_after_maintenance.iter().find(|(held, _)| *held == token).map(|(_, free)| *free)
     }
 
-    /// How near liquidation a portfolio-margin account stands, by its ratio.
+    /// How near liquidation a portfolio-margin account stands, by its ratio. Any other account says no
+    /// ratio and reads as [`Risk::Safe`], whatever its positions: a unified account's own is
+    /// [`Standing::unified_ratio`](crate::account::holdings::Standing::unified_ratio).
     #[must_use]
     pub fn risk(&self) -> Risk {
         Risk::of(self.portfolio_margin_ratio)
@@ -96,9 +98,9 @@ pub struct SpotBalance {
     pub token: Option<u32>,
     /// Everything held, `hold` included.
     pub total: Dec,
-    /// What open orders and margin hold. On a portfolio-margin account it can be negative
-    /// (`-268.81821068` against a `total` of `0.55817531`), so it is never subtracted as it stands:
-    /// see [`SpotBalance::available`].
+    /// What open orders and margin hold. On a portfolio-margin account the venue takes what it would lend
+    /// off it, so it can be negative (`-268.81821068` against a `total` of `0.55817531`): what may be
+    /// moved is [`SpotBalance::available`], and what would be borrowed [`SpotBalance::borrowable`].
     pub hold: Dec,
     /// What it cost.
     pub entry_ntl: Dec,
@@ -124,6 +126,18 @@ impl SpotBalance {
         let held = [Some(self.hold), self.spot_hold].into_iter().flatten().filter(|h| h.is_positive()).max();
         let free = self.total.checked_sub(held.unwrap_or(Dec::ZERO))?;
         Some(free.max(Dec::ZERO).min(self.total.max(Dec::ZERO)))
+    }
+
+    /// Portfolio margin: what an order may use of this token past [`SpotBalance::available`], borrowed
+    /// against the account's collateral. It is the venue's own figure, its caps and prices applied:
+    /// `total` less `hold` is all an order may use. `None` where the row does not say: it carries no
+    /// `spotHold` and its `hold` is not negative.
+    #[must_use]
+    pub fn borrowable(&self) -> Option<Dec> {
+        if self.spot_hold.is_none() && !self.hold.is_negative() {
+            return None;
+        }
+        Some(self.total.checked_sub(self.hold)?.checked_sub(self.available()?)?.max(Dec::ZERO))
     }
 
     /// A HIP-4 row: a side (`+92260`, `#92260`) or a question (`o458`). Never collateral, and

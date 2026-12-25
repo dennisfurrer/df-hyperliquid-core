@@ -64,6 +64,13 @@ fn per_coin_lists_go_out_sorted_bytewise_and_a_coin_given_twice_is_refused() {
 
     let caps = PerpDeploy::set_open_interest_caps([("xyz:B", None), ("xyz:A", Some(5_000_000))]).unwrap();
     assert_eq!(caps.wire(), r#"{"type":"perpDeploy","setOpenInterestCaps":[["xyz:A",5000000],["xyz:B",null]]}"#);
+    assert!(PerpDeploy::set_open_interest_caps([("xyz:A", Some(LEAST_OPEN_INTEREST_CAP))]).is_ok());
+    let low = PerpDeploy::set_open_interest_caps([("xyz:A", Some(5_000_000)), ("xyz:B", Some(999_999))]).unwrap_err();
+    assert_eq!(
+        low.to_string(),
+        "an open interest cap in millionths is a decimal from 1000000 to any, which `999999` is not",
+        "the docs: at least one token"
+    );
     let modes = PerpDeploy::set_margin_modes([("xyz:B", MarginMode::Normal), ("xyz:A", MarginMode::StrictIsolated)]);
     assert_eq!(
         modes.unwrap().wire(),

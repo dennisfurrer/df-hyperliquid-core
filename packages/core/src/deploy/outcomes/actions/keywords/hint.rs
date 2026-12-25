@@ -9,8 +9,11 @@ use crate::utils::time::Stamp;
 /// The longest value a `shortString` keyword takes, counted as [`MAX_VALUE_LEN`](super::MAX_VALUE_LEN) is.
 pub const MAX_SHORT_LEN: usize = 10;
 
-/// How far ahead a `dateTime` value may point: 366 days, in milliseconds.
+/// How far ahead a `dateTime` or a `date`'s end may point: 366 days, in milliseconds.
 pub const HORIZON_MS: u64 = 366 * 24 * 60 * 60 * 1000;
+
+/// A day in milliseconds: a `date` counts to its end.
+const DAY_MS: i128 = 24 * 60 * 60 * 1000;
 
 /// `0`, or digits that do not start with a zero.
 fn is_uint(text: &str) -> bool {
@@ -37,7 +40,7 @@ fn is_udecimal(text: &str) -> bool {
 pub enum Hint {
     /// `YYYYMMDD-HHMM` in UTC, after now and within a year of it.
     DateTime,
-    /// `YYYYMMDD`.
+    /// `YYYYMMDD` in UTC, its end after now and within a year of it.
     Date,
     /// At most [`MAX_SHORT_LEN`] bytes.
     ShortString,
@@ -86,7 +89,7 @@ impl Hint {
         }
     }
 
-    /// Every rule for `value` that needs no clock. A `dateTime` is only
+    /// Every rule for `value` that needs no clock. A `dateTime` or a `date` is only
     /// checked for its shape here; [`Hint::check_at`] adds when it may be.
     pub fn check(&self, keyword: &str, value: &str) -> Result<(), BadValue> {
         plain(keyword, value)?;
@@ -102,18 +105,16 @@ impl Hint {
         Err(BadValue::new(keyword, problem))
     }
 
-    /// [`Hint::check`], and a `dateTime` after `now_ms` and at most
-    /// [`HORIZON_MS`] after it, as the venue asks. A `date` has no rule on
-    /// when it may be.
+    /// [`Hint::check`], and a `dateTime`, or the end of a `date`, after `now_ms` and at most
+    /// [`HORIZON_MS`] after it, as the venue asks.
     pub fn check_at(&self, keyword: &str, value: &str, now_ms: u64) -> Result<(), BadValue> {
         self.check(keyword, value)?;
-        if *self != Hint::DateTime {
-            return Ok(());
-        }
-        let Some(stamp) = Stamp::exact(value) else {
-            return Err(BadValue::new(keyword, Problem::DateTime));
+        let at = match self {
+            Hint::DateTime => Stamp::exact(value).map(|stamp| i128::from(stamp.ms())),
+            Hint::Date => Stamp::day(value).map(|day| i128::from(day.ms()) + DAY_MS),
+            _ => None,
         };
-        let at = i128::from(stamp.ms());
+        let Some(at) = at else { return Ok(()) };
         let now = i128::from(now_ms);
         let problem = if at <= now {
             Problem::Passed

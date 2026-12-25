@@ -1,5 +1,4 @@
-//! Funding over more than one read: settled rates in twenty-day windows, merged, and an account's
-//! payments page by page.
+//! Funding over more than one read: settled rates and an account's payments, page by page.
 
 use df_hyperliquid_core::markets::perps::{self, FUNDING_PAGE, UserFunding};
 use df_hyperliquid_core::utils::Address;
@@ -11,8 +10,6 @@ use crate::support::venue::Venue;
 use crate::support::{clock, fixture};
 
 const HOUR: u64 = 3_600_000;
-/// 16:00 UTC on 2026-10-08, between the recording's first settlement and its second.
-const SIXTEEN: u64 = 1_791_475_200_000;
 /// The recording's last settlement, 17:00 UTC.
 const LAST: u64 = 1_791_478_800_051;
 
@@ -25,40 +22,48 @@ fn rows(path: &str) -> Vec<Value> {
     serde_json::from_str(&fixture(path)).unwrap()
 }
 
-/// Forty days to 17:00 read as two windows of twenty days and one to the end, the boundary at
-/// 16:00 cutting the recording's three settlements one and two; then the day's read with no end,
-/// and the next settlement predicted.
+/// Settled rates from 1970 on: a full page of 500, one an hour up to 15:00, goes on from just past its
+/// last settlement, and the next comes back short. Then the day's read with no end, and the next
+/// settlement predicted.
 #[tokio::test]
-async fn btc_funding_over_forty_days_is_read_in_windows_and_merged_into_one_history() {
+async fn btc_funding_since_it_was_listed_is_read_page_by_page_into_one_history() {
     let settled = rows("perps/funding_history_btc_mainnet.json");
-    let window = perps::FUNDING_WINDOW_MS;
-    let start = SIXTEEN - 2 * window;
     let answer = |rows: &[Value]| Value::Array(rows.to_vec()).to_string();
+    let first = settled[0]["time"].as_u64().unwrap();
+    let hours = u64::try_from(FUNDING_PAGE).unwrap() - 1;
+    let page: Vec<Value> = (0..=hours)
+        .map(|hour| {
+            let mut row = settled[0].clone();
+            row["time"] = Value::from(first - (hours - hour) * HOUR);
+            row
+        })
+        .collect();
     let venue = Venue::mainnet()
-        .info_where("fundingHistory", &[("startTime", &start.to_string())], "[]")
-        .info_where("fundingHistory", &[("startTime", &(SIXTEEN - window).to_string())], &answer(&settled[..1]))
-        .info_where("fundingHistory", &[("startTime", &SIXTEEN.to_string())], &answer(&settled[1..]))
+        .info_where("fundingHistory", &[("startTime", "0")], &answer(&page))
+        .info_where("fundingHistory", &[("startTime", &(first + 1).to_string())], &answer(&settled[1..]))
         .info("fundingHistory", "perps/funding_history_btc_mainnet.json")
         .info("predictedFundings", "perps/predicted_fundings_mainnet.json");
     let client = Client::reader(venue, Network::Mainnet, clock);
 
-    let history = perps::funding_history_range(&client, "BTC", start, LAST).await.unwrap();
+    let history = perps::funding_history_range(&client, "BTC", 0, LAST).await.unwrap();
     let today = perps::funding_history(&client, "BTC", LAST - 2 * HOUR - 51, None).await.unwrap();
     let predicted = perps::predicted_fundings(&client).await.unwrap();
 
     assert_eq!(
         bodies(&client),
         [
-            r#"{"type":"fundingHistory","coin":"BTC","startTime":1788019200000,"endTime":1789747199999}"#,
-            r#"{"type":"fundingHistory","coin":"BTC","startTime":1789747200000,"endTime":1791475199999}"#,
-            r#"{"type":"fundingHistory","coin":"BTC","startTime":1791475200000,"endTime":1791478800051}"#,
+            r#"{"type":"fundingHistory","coin":"BTC","startTime":0,"endTime":1791478800051}"#,
+            r#"{"type":"fundingHistory","coin":"BTC","startTime":1791471600041,"endTime":1791478800051}"#,
             r#"{"type":"fundingHistory","coin":"BTC","startTime":1791471600000}"#,
             r#"{"type":"predictedFundings"}"#,
         ]
     );
+    assert_eq!(history.len(), FUNDING_PAGE + 2);
+    assert!(history.windows(2).all(|pair| pair[0].time < pair[1].time), "oldest first, each once");
+    let history = &history[FUNDING_PAGE - 1..];
     let times: Vec<u64> = history.iter().map(|rate| rate.time).collect();
-    assert_eq!(times, [1_791_471_600_040, 1_791_475_200_042, LAST], "oldest first, each once");
-    assert_eq!(history, today, "the windows merged are the day read whole");
+    assert_eq!(times, [1_791_471_600_040, 1_791_475_200_042, LAST]);
+    assert_eq!(history, today, "the end of the pages is the day read whole");
     assert_eq!((history[0].funding_rate, history[2].funding_rate), (dec("0.0000125"), dec("0.000008154")));
     let next = predicted.hyperliquid("BTC").unwrap();
     assert_eq!(

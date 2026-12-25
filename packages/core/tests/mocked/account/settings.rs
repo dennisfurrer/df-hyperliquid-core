@@ -82,8 +82,8 @@ async fn a_master_opens_a_subaccount_reads_it_where_it_lives_and_funds_it() {
         (ActionKind::SubAccountTransfer, Why::WrongAccount),
         "the master's own key moves money"
     );
-    assert_eq!(desk.refuses(ActionKind::Order, Some(AssetKind::Spot)), Some(SubRefusal::Spot));
-    assert_eq!(desk.refuses(ActionKind::Order, Some(AssetKind::Perp)), None, "its perps trade as the vault");
+    assert_eq!(desk.refuses(ActionKind::Order, Some(AssetKind::Spot)), None, "it trades as the vault");
+    assert_eq!(desk.refuses(ActionKind::ApproveAgent, None), Some(SubRefusal::Approval));
     assert_eq!(desk.vault_address(), Some(sub));
 }
 

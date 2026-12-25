@@ -17,6 +17,7 @@ use df_hyperliquid_core::trade::{
     Asset, Builder, BuilderFee, Cancel, CancelByCloid, Cloid, Order, PlaceOrder, PriorityRate, Side, SubBuilder, Tif,
     TopUpIsolatedOnlyMargin, Twap, TwapStart,
 };
+use df_hyperliquid_core::transfer::{AgentSendAsset, Amount, PERP_DEX, SPOT_DEX, UsdClassTransfer};
 use df_hyperliquid_core::utils::sign::{L1Action, UserAction, digest_of_wallet_json};
 use df_hyperliquid_core::utils::{Address, Dec, Json, hex};
 
@@ -32,6 +33,10 @@ fn dec(text: &str) -> Dec {
 
 fn address(text: &str) -> Address {
     text.parse().unwrap()
+}
+
+fn amount(typed: &str) -> Amount {
+    Amount::parse(typed).unwrap()
 }
 
 fn text<'a>(json: &'a Json, key: &str) -> &'a str {
@@ -133,12 +138,19 @@ fn l1(name: &str, nonce: u64) -> Box<dyn L1Action> {
         "setExternalPerpPxBounds" => Box::new(
             PerpDeploy::set_external_perp_px_bounds([("xyz:ETH", None), ("xyz:BTC", Some(dec("0.05")))]).unwrap(),
         ),
+        "agentSendAsset.fromSubAccount" => Box::new(
+            AgentSendAsset::new(address(OTHER), SPOT_DEX, PERP_DEX, Network::Mainnet.usdc().wire, amount("1.5"), nonce)
+                .from_sub_account(address(USER)),
+        ),
         other => panic!("no such case {other}"),
     }
 }
 
 fn user_signed(name: &str, nonce: u64) -> Box<dyn UserAction> {
     match name {
+        "usdClassTransfer.forSubAccount" => {
+            Box::new(UsdClassTransfer::new(amount("12.50"), true, nonce).for_sub_account(address(USER)))
+        }
         "linkStakingUser.request" => Box::new(LinkStakingUser::request(address(USER), nonce)),
         "linkStakingUser.finalize" => Box::new(LinkStakingUser::finalize(address(OTHER), nonce)),
         "stakingLinkDisableTradingUser" => Box::new(StakingLinkDisableTradingUser::new(address(OTHER), nonce)),
@@ -150,7 +162,7 @@ fn user_signed(name: &str, nonce: u64) -> Box<dyn UserAction> {
 #[test]
 fn every_l1_action_added_hashes_and_signs_as_the_sdk_does() {
     let (key, nonce, cases) = cases("l1");
-    assert_eq!(cases.len(), 58, "29 actions, each on both networks");
+    assert_eq!(cases.len(), 60, "30 actions, each on both networks");
     for case in &cases {
         let (name, network) = (text(case, "name"), network(case));
         let action = l1(name, nonce);
@@ -165,7 +177,7 @@ fn every_l1_action_added_hashes_and_signs_as_the_sdk_does() {
 #[test]
 fn every_user_signed_action_added_signs_as_the_sdk_does() {
     let (key, nonce, cases) = cases("userSigned");
-    assert_eq!(cases.len(), 8, "four actions, each on both networks");
+    assert_eq!(cases.len(), 10, "five actions, each on both networks");
     for case in &cases {
         let (name, network) = (text(case, "name"), network(case));
         let action = user_signed(name, nonce);

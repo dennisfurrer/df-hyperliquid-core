@@ -42,6 +42,12 @@ fn an_exit_on_the_wrong_side_of_the_entry_is_refused() {
         order(&btc(), &short.take_profit(Exit::market(dec("79000"))), None).is_ok(),
         "a short's take profit is below"
     );
+    let nudged = long.take_profit(Exit::market(dec("80000.4")));
+    assert_eq!(
+        order(&btc(), &nudged, None).map(|placed| placed.orders().len()),
+        refused(Tpsl::TakeProfit, "80000"),
+        "on BTC's grid of whole dollars the trigger is the entry itself"
+    );
     assert_eq!(
         order(&btc(), &long.stop_loss(Exit::market(dec("81000"))), None).unwrap_err().to_string(),
         "a stop loss at 81000 is on the wrong side of an entry at 80000"

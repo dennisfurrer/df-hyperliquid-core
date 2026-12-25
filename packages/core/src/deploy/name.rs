@@ -3,11 +3,13 @@
 use std::{fmt, str::FromStr};
 
 use crate::deploy::error::BadDeploy;
+use crate::transfer::SPOT_DEX;
 
 /// A HIP-3 perp dex name or a spot deployer label: 2 to 4 lower case
-/// letters. The two share one set of names, so a label cannot repeat a dex
-/// and a dex cannot repeat a label. Whether a name is taken is for the
-/// caller to ask `perpDexs`.
+/// letters, and not `spot`, which `sendAsset` takes as the spot balance. The
+/// two share one set of names, so a label cannot repeat a dex and a dex
+/// cannot repeat a label. Whether a name is taken is for the caller to ask
+/// `perpDexs`.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct DexName(String);
 
@@ -25,7 +27,7 @@ impl FromStr for DexName {
     /// Refuses rather than lowercases: `XYZ` is not taken to mean `xyz`.
     fn from_str(name: &str) -> Result<Self, Self::Err> {
         let letters = name.bytes().all(|byte| byte.is_ascii_lowercase());
-        if !(2..=4).contains(&name.len()) || !letters {
+        if !(2..=4).contains(&name.len()) || !letters || name == SPOT_DEX {
             return Err(BadDeploy::Name(name.to_owned()));
         }
         Ok(DexName(name.to_owned()))

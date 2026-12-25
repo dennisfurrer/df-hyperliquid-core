@@ -66,6 +66,12 @@ pub struct Effect {
 impl Effect {
     /// Whether `after`, read back, shows the action landed against `before`,
     /// read when it was planned.
+    ///
+    /// `false` does not show that it did not land. A perp dex's `withdrawable` and a pooled account's USDC
+    /// also move with open positions' marks, funding, fills and deposits, and a read can come before the
+    /// block. So never send the money again on `false`: look for the action in the account's ledger by its
+    /// nonce ([`ledger::find`](crate::account::history::ledger::find)), or resend with the same nonce, which the venue
+    /// takes once.
     #[must_use]
     pub fn landed(&self, before: Dec, after: Dec) -> bool {
         match self.change {

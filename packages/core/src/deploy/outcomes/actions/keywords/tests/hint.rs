@@ -1,4 +1,4 @@
-//! Each hint by its name, what it refuses in words, and when a `dateTime` may be.
+//! Each hint by its name, what it refuses in words, and when a `dateTime` or a `date` may be.
 
 use super::*;
 use crate::deploy::outcomes::actions::support::NOW_MS;
@@ -99,5 +99,17 @@ fn a_date_time_is_after_now_and_within_366_days_of_it() {
     assert_eq!(at("20260901-1200"), Err("time has already passed".to_owned()));
     assert_eq!(at("20261001"), Err("time takes YYYYMMDD-HHMM in UTC".to_owned()), "the shape is checked first");
     assert_eq!(Hint::DateTime.check("time", "20200101-0000"), Ok(()), "without a clock only the shape is checked");
-    assert_eq!(Hint::Date.check_at("day", "20200101", NOW_MS), Ok(()), "a date has no rule on when");
+    assert_eq!(Hint::HlPerp.check_at("perp", "20200101", NOW_MS), Ok(()), "no other hint has a rule on when");
+}
+
+/// The docs: a `date` is its end of day, and within the next year. Now is noon on 2026-09-30, so that day
+/// has not ended, and the day a year on ends 366 days and 12 hours away.
+#[test]
+fn a_date_s_end_is_after_now_and_within_366_days_of_it() {
+    let at = |value: &str| Hint::Date.check_at("day", value, NOW_MS).map_err(|bad| bad.to_string());
+    assert_eq!((at("20260930"), at("20270930")), (Ok(()), Ok(())), "today, and the last day to end in time");
+    assert_eq!(at("20260929"), Err("day has already passed".to_owned()));
+    assert_eq!(at("20271001"), Err("day is more than a year away".to_owned()));
+    assert_eq!(at("20261301"), Err("day takes YYYYMMDD in UTC".to_owned()), "the shape is checked first");
+    assert_eq!(Hint::Date.check("day", "19990101"), Ok(()), "without a clock only the shape is checked");
 }

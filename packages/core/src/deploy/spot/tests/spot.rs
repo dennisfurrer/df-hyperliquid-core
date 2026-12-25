@@ -134,7 +134,7 @@ fn a_label_is_two_to_four_lower_case_letters_and_hyperliquidity_is_not_negative(
     for name in ["ab", "dfu", "abcd"] {
         assert_eq!(name.parse::<DexName>().unwrap().as_str(), name);
     }
-    for refused in ["", "a", "abcde", "AB", "a1", "a b"] {
+    for refused in ["", "a", "abcde", "AB", "a1", "a b", "spot"] {
         assert_eq!(refused.parse::<DexName>(), Err(BadDeploy::Name(refused.to_owned())), "{refused:?}");
     }
     assert!(matches!(

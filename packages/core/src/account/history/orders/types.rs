@@ -194,7 +194,8 @@ pub enum OrderState {
     Filled,
     /// A trigger that has fired (`triggered`).
     Triggered,
-    /// Canceled: `canceled`, `scheduledCancel` or any word ending in `Canceled`, kept as written.
+    /// Canceled: `canceled`, `scheduledCancel`, `internalCancel` or any word ending in `Canceled`, kept
+    /// as written.
     Canceled(String),
     /// Rejected: `rejected` or any word ending in `Rejected`, kept as written.
     Rejected(String),
@@ -222,7 +223,7 @@ impl<'de> Deserialize<'de> for OrderState {
             "open" => OrderState::Open,
             "filled" => OrderState::Filled,
             "triggered" => OrderState::Triggered,
-            "canceled" | "scheduledCancel" => OrderState::Canceled(word),
+            "canceled" | "scheduledCancel" | "internalCancel" => OrderState::Canceled(word),
             canceled if canceled.ends_with("Canceled") => OrderState::Canceled(word),
             rejected if rejected == "rejected" || rejected.ends_with("Rejected") => OrderState::Rejected(word),
             _ => OrderState::Other(word),

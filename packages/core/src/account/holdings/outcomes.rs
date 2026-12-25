@@ -81,7 +81,8 @@ impl Direction {
         )
     }
 
-    /// Paid out at settlement: never volume.
+    /// Paid out at settlement: no trade on a book. The fee docs still count it to the account's volume,
+    /// at `settle_fraction * sz`.
     #[must_use]
     pub const fn is_settlement(&self) -> bool {
         matches!(self, Direction::Settlement)

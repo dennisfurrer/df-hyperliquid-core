@@ -85,7 +85,7 @@ fn each_mode_draws_each_market_on_the_balance_it_keeps_for_it() {
         (Some(UnifiedAccount), Surface::Outcomes, "380", USDC, Source::Unified),
         (Some(DexAbstraction), perps("xyz"), "100", USDC, Source::NativePerps),
         (Some(DexAbstraction), perps(""), "100", USDC, own("")),
-        (Some(DexAbstraction), perps("cash"), "0", USDT, own("cash")),
+        (Some(DexAbstraction), perps("cash"), "80", USDT, Source::Spot),
         (Some(DexAbstraction), spot, "380", USDC, Source::Spot),
     ] {
         let standing = standing(mode.clone());
@@ -106,7 +106,7 @@ type Change = fn(&mut SpotState);
 
 /// 10 HYPE at 40 is 400, lent against at 0.65 unless the row says its own; 0.01 BTC at 80000 at
 /// 0.5. Less what is owed, held to what USDC has free after maintenance, and nothing once
-/// liquidatable. USDT0 borrows nothing.
+/// liquidatable. No row here says the venue's own figure, without which USDT0 borrows nothing.
 #[test]
 fn portfolio_margin_adds_what_it_would_lend_against_its_collateral() {
     let usdc = Surface::Spot { quote: USDC };
@@ -138,21 +138,71 @@ fn portfolio_margin_adds_what_it_would_lend_against_its_collateral() {
     }
 }
 
-/// Portfolio margin, live 2026-10-06: the venue's own room to trade, `total - hold` of USDC
-/// (0.55817531 + 268.81821068), is what HYPE lends at 0.65, less the 89.3303277 owed. HYPE/USDC
-/// traded between 91.375 and 92.791 in the two hours around the read (`candleSnapshot` of `@107`).
+/// Portfolio margin, live: all an order may use is `total - hold`, the venue's own figure, and the
+/// formula agrees with it. 2026-10-06: 0.55817531 + 268.81821068 of USDC, against what HYPE lends at
+/// 0.65 less the 89.3303277 owed; HYPE/USDC traded between 91.375 and 92.791 in the two hours around
+/// the read (`candleSnapshot` of `@107`).
 #[test]
 fn portfolio_margin_s_room_is_the_venue_s_own_negative_hold() {
     let spot: SpotState = read(
         r#"{"balances":[{"coin":"USDC","token":0,"total":"0.55817531","hold":"-268.81821068","entryNtl":"0.0","spotHold":"0.55817531","ltv":"0.0","borrowed":"89.3303277"},{"coin":"HYPE","token":150,"total":"6.02901107","hold":"1.50143146","entryNtl":"0.0","ltv":"0.65","supplied":"6.02901107"}]}"#,
     );
-    let standing = Standing { mode: Some(Abstraction::PortfolioMargin), spot: Some(spot), ..Standing::default() };
-    let at = |price: &'static str| {
+    let mut standing = Standing { mode: Some(Abstraction::PortfolioMargin), spot: Some(spot), ..Standing::default() };
+    let at = |standing: &Standing, price: &'static str| {
         standing.usable(Surface::Outcomes, &collateral(), move |coin: &str| (coin == "HYPE").then(|| dec(price)))
     };
-    let (low, high) = (at("91.375"), at("92.791"));
-    assert_eq!(low.amount, dec("268.7552485388125"), "nothing free, all of it lent");
-    assert_eq!(high.amount, dec("274.3043503276405"));
-    let venue = dec("0.55817531").checked_add(dec("268.81821068")).unwrap();
-    assert!(low.amount <= venue && venue <= high.amount, "{venue} within {} and {}", low.amount, high.amount);
+    let venue = at(&standing, "1");
+    assert_eq!((venue.amount, venue.borrowable), (dec("269.37638599"), dec("269.37638599")), "nothing free, all lent");
+    let usdc = &mut standing.spot.as_mut().unwrap().balances[0];
+    (usdc.hold, usdc.spot_hold) = (usdc.total, None);
+    let (low, high) = (at(&standing, "91.375").amount, at(&standing, "92.791").amount);
+    assert_eq!((low, high), (dec("268.7552485388125"), dec("274.3043503276405")));
+    assert!(low <= venue.amount && venue.amount <= high, "{venue:?} within {low} and {high}");
+}
+
+/// Three more, live 2026-12-24: one that owes both stablecoins (its totals are negative), one with USDC
+/// held by spot orders, and one with room past the docs' cap of 1M USDT0 a user. USDT0 is lent as USDC
+/// is, on the `cash` dex and on spot pairs, though neither account holds any.
+#[test]
+fn portfolio_margin_lends_usdt0_too_as_the_venue_says() {
+    for (rows, usdc, usdt) in [
+        (
+            r#"{"coin":"USDC","token":0,"total":"-17807.20866141","hold":"-17845.3715384","entryNtl":"0.0","spotHold":"-17807.20866141","ltv":"0.0","borrowed":"18873.97496941"},{"coin":"USDT0","token":268,"total":"-8.14100877","hold":"-46.31762934","entryNtl":"-8.14100877","spotHold":"-8.14100877","ltv":"0.0","borrowed":"8.14100878"}"#,
+            ("38.16287699", "38.16287699"),
+            "38.17662057",
+        ),
+        (
+            r#"{"coin":"USDC","token":0,"total":"3484.10589748","hold":"1293.85789771","entryNtl":"0.0","spotHold":"1310.8168317","ltv":"0.0","supplied":"2169.88089849"},{"coin":"USDT0","token":268,"total":"0.0","hold":"-16.96504139","entryNtl":"0.0","spotHold":"0.0","ltv":"0.0"}"#,
+            ("2190.24799977", "16.95893399"),
+            "16.96504139",
+        ),
+        (
+            r#"{"coin":"USDC","token":0,"total":"184919.2815472099","hold":"-5500881.5469797794","entryNtl":"0.0","spotHold":"184919.2815472099","ltv":"0.0","borrowed":"815317.17066731"},{"coin":"USDT0","token":268,"total":"0.0","hold":"-999999.99999999","entryNtl":"0.0","spotHold":"0.0","ltv":"0.0"}"#,
+            ("5685800.8285269893", "5685800.8285269893"),
+            "999999.99999999",
+        ),
+    ] {
+        let spot: SpotState = read(&format!(r#"{{"portfolioMarginEnabled":true,"balances":[{rows}]}}"#));
+        let mut standing = Standing { spot: Some(spot), ..Standing::default() };
+        let on = |standing: &Standing, surface: Surface<'_>| {
+            let usable = standing.usable(surface, &collateral(), |_| None);
+            (usable.amount, usable.borrowable)
+        };
+        assert_eq!(on(&standing, Surface::Perps { dex: "" }), (dec(usdc.0), dec(usdc.1)));
+        for surface in [Surface::Perps { dex: "cash" }, Surface::Spot { quote: USDT }] {
+            assert_eq!(on(&standing, surface), (dec(usdt), dec(usdt)), "{surface:?}");
+        }
+        standing.spot.as_mut().unwrap().portfolio_margin_ratio = Some(dec("0.96"));
+        assert_eq!(on(&standing, Surface::Spot { quote: USDT }).1, Dec::ZERO, "nothing once liquidatable");
+    }
+}
+
+/// A spot pair's quote is paid from spot though no dex posts it, on every mode.
+#[test]
+fn a_quote_no_dex_posts_is_still_paid_from_spot() {
+    use Abstraction::{Default, DexAbstraction, PortfolioMargin, UnifiedAccount};
+    for mode in [Default, DexAbstraction, UnifiedAccount, PortfolioMargin] {
+        let usable = standing(Some(mode.clone())).usable(Surface::Spot { quote: USDT }, &Collateral::new(), |_| None);
+        assert_eq!((usable.amount, usable.token), (dec("80"), USDT), "{mode:?}");
+    }
 }

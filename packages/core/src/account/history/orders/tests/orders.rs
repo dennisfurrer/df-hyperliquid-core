@@ -90,6 +90,7 @@ fn every_status_reads_as_its_kind_of_end_and_an_unread_lookup_is_refused() {
     }
     for (word, state) in [
         ("scheduledCancel", OrderState::Canceled("scheduledCancel".to_owned())),
+        ("internalCancel", OrderState::Canceled("internalCancel".to_owned())),
         ("rejected", OrderState::Rejected("rejected".to_owned())),
         ("new", OrderState::Other("new".to_owned())),
     ] {

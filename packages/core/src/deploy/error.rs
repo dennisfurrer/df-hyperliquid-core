@@ -6,8 +6,8 @@
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 #[non_exhaustive]
 pub enum BadDeploy {
-    /// A dex name or deployer label that is not 2 to 4 lower case letters.
-    #[error("`{0}` is no dex name or deployer label: those are 2 to 4 lower case letters")]
+    /// A dex name or deployer label that is not 2 to 4 lower case letters, or is `spot`.
+    #[error("`{0}` is no dex name or deployer label: those are 2 to 4 lower case letters, and not `spot`")]
     Name(String),
     /// A deployer trading fee share that is not a percentage from 0% to 100%.
     #[error("a deployer trading fee share is a percentage from 0% to 100%, such as `99.4%`, which `{0}` is not")]
