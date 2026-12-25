@@ -106,8 +106,8 @@ impl Qty {
         Dec::lit::<PRICE_PLACES>(self.0 as i128 * price.0 as i128)
     }
 
-    /// Whether these are worth the spot minimum of 10 of the quote token at `price` (a market order
-    /// is valued at its bound).
+    /// Whether these are worth the spot minimum of 10 of the quote token at `price`: the limit of a
+    /// limit order, the reference of a market one, as an order here is checked.
     #[must_use]
     pub fn worth_minimum(self, price: Px) -> bool {
         self.notional(price) >= MINIMUM_ORDER_VALUE

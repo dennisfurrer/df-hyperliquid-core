@@ -1,8 +1,8 @@
 //! `vaultDetails`, `userVaultEquities` and `leadingVaults`. `vaultDetails`
 //! writes a few figures as bare JSON floats (`apr`, `maxWithdrawable`); they
-//! are read as the digits sent ([`Figure`]), never through an f64. Its
-//! `portfolio` history is left unread.
+//! are read as the digits sent ([`Figure`]), never through an f64.
 
+use crate::account::history::Portfolio;
 use crate::client::{ApiError, Transport, info, info_request, user_request};
 use crate::utils::{Address, Dec, Figure, Json, Round, USDC_DECIMALS};
 use serde::de::Error as _;
@@ -64,6 +64,9 @@ pub struct VaultDetails {
     /// The leader's description; empty when the venue leaves it out.
     #[serde(default)]
     pub description: String,
+    /// What the vault was worth and its profit over each span, as an account's own `portfolio`.
+    #[serde(default)]
+    pub portfolio: Portfolio,
     /// Yearly, as a fraction.
     #[serde(default)]
     pub apr: Option<Figure>,

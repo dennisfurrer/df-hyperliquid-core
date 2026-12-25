@@ -19,5 +19,5 @@ pub use routing::{UsdcRoute, UsdcRouting, usdc_routing, usdc_routing_request};
 pub use send::{
     AgentSendAsset, Amount, BadAmount, Balance, Change, Ctx, Effect, EvmContract, HYPE_EVM_DECIMALS, MAX_DECIMALS,
     PERP_DEX, Plan, PreTransferCheck, Refused, SPOT_DEX, SendAsset, SpotOut, SpotSend, SpotToken, UsdClassTransfer,
-    UsdSend, Withdraw3, clean_amount, key, pre_transfer_check, pre_transfer_check_request,
+    UsdSend, WITHDRAW_FEE, Withdraw3, clean_amount, key, pre_transfer_check, pre_transfer_check_request,
 };

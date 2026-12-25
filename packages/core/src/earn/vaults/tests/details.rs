@@ -93,6 +93,9 @@ fn vault_details_read_their_relationship_their_leader_s_row_and_their_floats_as_
         assert_eq!(serde_json::from_str::<Relationship>(said).ok(), read, "{said}");
     }
     assert!(all.values().all(VaultDetails::takes_deposits));
+    for (name, details) in &all {
+        assert!(details.portfolio.value().is_some_and(Dec::is_positive), "{name} says what it is worth");
+    }
 
     let testnet = &all["testnetHlp"];
     assert_eq!(testnet.leader_fraction.as_ref().map(Figure::as_str), Some("6.644969985732533e-7"));

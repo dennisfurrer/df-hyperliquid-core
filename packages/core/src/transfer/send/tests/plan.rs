@@ -181,6 +181,7 @@ fn every_move_the_venue_would_refuse_or_round_is_refused_before_it_is_signed() {
         (apart.withdraw(HYPE_SYSTEM, amount("1")).map(drop), Refused::SystemAddress(HYPE_SYSTEM)),
         (apart.usd_send(address(FRIEND), fine()).map(drop), too_fine.clone()),
         (apart.withdraw(address(OWN), fine()).map(drop), too_fine.clone()),
+        (apart.withdraw(address(OWN), amount("1")).map(drop), Refused::UnderFee(dec("1"))),
         (apart.class_transfer(fine(), true).map(drop), too_fine.clone()),
         (apart.between(SPOT_DEX, PERP_DEX, &usdc, fine()).map(drop), too_fine.clone()),
         (pooled.to_evm(&usdt0, fine()).map(drop), too_fine.clone()),

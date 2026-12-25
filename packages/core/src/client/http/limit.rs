@@ -4,6 +4,8 @@
 
 use std::collections::VecDeque;
 
+use crate::utils::Dec;
+
 /// Weight a minute per IP, reads and actions together.
 pub const LIMIT: u32 = 1_200;
 
@@ -85,6 +87,11 @@ pub struct Spent {
     pub refused: u32,
     /// How long the gate stays closed; 0 when it is open.
     pub cooldown_ms: u64,
+    /// What the venue last said is left of the account's share of the block space it gets while the
+    /// network is congested, from 1 to 0, in an answer's `rate-limit-remaining`. While it stays above 0
+    /// no request is refused for that share. The venue says it only of an account whose master made at
+    /// least 0.5% of the maker volume the day before.
+    pub rate_limit_remaining: Option<Dec>,
 }
 
 /// One kind of request in [`Spent`] and what it spent over the last minute.
@@ -105,6 +112,8 @@ pub struct Kind {
 pub(crate) struct Meter {
     sent: VecDeque<(u64, String, u32)>,
     refused: VecDeque<u64>,
+    /// The last `rate-limit-remaining` an answer carried.
+    pub(crate) remaining: Option<Dec>,
 }
 
 impl Meter {
@@ -181,6 +190,7 @@ impl Meter {
             kinds,
             refused: u32::try_from(self.refused.len()).unwrap_or(u32::MAX),
             cooldown_ms: 0,
+            rate_limit_remaining: self.remaining,
         }
     }
 }

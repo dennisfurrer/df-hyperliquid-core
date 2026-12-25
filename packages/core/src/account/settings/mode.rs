@@ -159,8 +159,10 @@ impl AbstractionMode {
         AbstractionMode::ALL.into_iter().find(|mode| mode.code() == text)
     }
 
-    /// Whether the venue refuses moving an account in `current` to this
-    /// mode: a unified account back to standard.
+    /// Whether moving an account in `current` to this mode is expected to be refused: a unified
+    /// account back to standard. The docs state no such rule, and the venue's own Python example
+    /// (`user_abstraction.py`) sends that very change for a subaccount, so this is a warning to show,
+    /// not a reason to never send it.
     #[must_use]
     pub const fn is_refused_from(self, current: &Abstraction) -> bool {
         matches!((current, self), (Abstraction::UnifiedAccount, AbstractionMode::Disabled))

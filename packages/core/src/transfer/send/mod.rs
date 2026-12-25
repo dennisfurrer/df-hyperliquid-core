@@ -9,7 +9,8 @@ pub mod plan;
 pub mod token;
 
 pub use actions::{
-    AgentSendAsset, PERP_DEX, SPOT_DEX, SendAsset, SpotOut, SpotSend, UsdClassTransfer, UsdSend, Withdraw3,
+    AgentSendAsset, PERP_DEX, SPOT_DEX, SendAsset, SpotOut, SpotSend, UsdClassTransfer, UsdSend, WITHDRAW_FEE,
+    Withdraw3,
 };
 pub use amount::{Amount, BadAmount, MAX_DECIMALS, clean_amount};
 pub use check::{PreTransferCheck, pre_transfer_check, pre_transfer_check_request};

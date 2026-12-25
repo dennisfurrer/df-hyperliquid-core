@@ -133,12 +133,14 @@ impl<H: Http> Api<H> {
         if !response.is_success() {
             return Err(TransportError::Status { status: response.status, body: text });
         }
+        let remaining = response.header("rate-limit-remaining").and_then(|left| left.trim().parse().ok());
         // Counted before the lock is taken: a long answer keeps no other request waiting.
         let extra = match is_read && per_items(&kind).is_some() {
             true => read_weight(&kind, items(&text)).saturating_sub(base),
             false => 0,
         };
         let mut limiter = locked(limiter);
+        limiter.meter.remaining = remaining.or(limiter.meter.remaining);
         if extra > 0 {
             limiter.meter.add((self.clock)(), &kind, extra);
         }

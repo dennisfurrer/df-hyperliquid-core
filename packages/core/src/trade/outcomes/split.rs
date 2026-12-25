@@ -28,7 +28,8 @@ pub struct SplitOutcome {
 
 impl SplitOutcome {
     /// `amount_of_quote` of the quote token on `outcome`; refused when not positive or finer than
-    /// [`MAX_AMOUNT_PLACES`] places.
+    /// [`MAX_AMOUNT_PLACES`] places. Outcome orders are in whole contracts, and every balance and split
+    /// seen on mainnet was whole (2026-12-24), so give a whole amount.
     pub fn new(outcome: u32, amount_of_quote: Dec) -> Result<SplitOutcome, OutcomeError> {
         Ok(SplitOutcome { outcome, amount: amount(amount_of_quote)? })
     }

@@ -6,7 +6,7 @@ use crate::account::{ActionKind, Keeping, Signers};
 use crate::client::{Network, USDC_INDEX};
 use crate::transfer::evm::is_system_address;
 use crate::transfer::send::actions::{
-    AgentSendAsset, PERP_DEX, SPOT_DEX, SendAsset, SpotOut, UsdClassTransfer, UsdSend, Withdraw3,
+    AgentSendAsset, PERP_DEX, SPOT_DEX, SendAsset, SpotOut, UsdClassTransfer, UsdSend, WITHDRAW_FEE, Withdraw3,
 };
 use crate::transfer::send::amount::Amount;
 use crate::transfer::send::token::SpotToken;
@@ -122,6 +122,9 @@ pub enum Refused {
     #[deprecated(since = "1.1.0", note = "`Ctx::to_evm` plans USDC too")]
     #[error("USDC does not cross to HyperEVM here")]
     Usdc,
+    /// A withdrawal of no more than [`WITHDRAW_FEE`], of which nothing would arrive.
+    #[error("a withdrawal of {0} USDC leaves nothing after the venue's fee of {WITHDRAW_FEE}")]
+    UnderFee(Dec),
     /// The amount has more places than the balance it moves counts.
     #[error("{amount} has more than {places} decimal places")]
     TooFine {
@@ -175,7 +178,8 @@ impl Ctx {
         Ok(self.plan(UsdClassTransfer::new(amount, to_perp, self.nonce), UsdClassTransfer::KEY, effect))
     }
 
-    /// `usdSend`: USDC to another account.
+    /// `usdSend`: USDC to another account. A pooled account can also send its USDC as any other token,
+    /// with [`Ctx::send_token`], which makes it the `sendAsset` every kind of account takes.
     pub fn usd_send(&self, to: Address, amount: Amount) -> Result<Plan<UsdSend>, Refused> {
         self.recipient(to)?;
         let value = places(&amount, USDC_DECIMALS)?;
@@ -231,6 +235,9 @@ impl Ctx {
             return Err(Refused::SystemAddress(to));
         }
         let value = places(&amount, USDC_DECIMALS)?;
+        if value <= WITHDRAW_FEE {
+            return Err(Refused::UnderFee(value));
+        }
         let effect = Effect { balance: self.usdc(), change: Change::Down(value) };
         Ok(self.plan(Withdraw3::new(to, amount, self.nonce), Withdraw3::KEY, effect))
     }

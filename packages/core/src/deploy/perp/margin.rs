@@ -13,7 +13,9 @@ pub const MAX_TIERS: usize = 3;
 /// `max_leverage`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct MarginTier {
-    /// Position notional from which this tier applies (`lowerBound`).
+    /// Position notional above which this tier applies (`lowerBound`), sent as the integer given. The
+    /// docs name no unit for it, while the caps beside it are in millionths of the collateral token: read
+    /// the table back from the dex's `meta`, which lists it in whole tokens, before a perp uses it.
     pub lower_bound: u64,
     /// The highest leverage allowed from the lower bound up (`maxLeverage`), from 1 to 50.
     pub max_leverage: u32,

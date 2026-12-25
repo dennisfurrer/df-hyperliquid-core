@@ -5,16 +5,16 @@
 use crate::account::{ActionKind, Keeping, Signers};
 use crate::client::Network;
 use crate::transfer::send::amount::Amount;
-use crate::utils::Address;
 use crate::utils::sign::{Field, L1Action, Map, NonceKey, UserAction, UserSigned};
+use crate::utils::{Address, Dec};
 
 /// A balance as `sendAsset` names it: spot.
 pub const SPOT_DEX: &str = "spot";
 /// The main perp dex's balance, which `sendAsset` names by the empty string.
 pub const PERP_DEX: &str = "";
 
-/// `sendAsset`: any token between any two balances of any two accounts, and the one transfer a
-/// pooled account takes.
+/// `sendAsset`: any token between any two balances of any two accounts, and the transfer every kind
+/// of account takes, a pooled one included.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SendAsset {
     destination: String,
@@ -187,8 +187,11 @@ impl UserAction for UsdClassTransfer {
     }
 }
 
+/// What the venue keeps of a withdrawal, in USDC: 1, by the docs and live `withdraw` rows.
+pub const WITHDRAW_FEE: Dec = Dec::ONE;
+
 /// `withdraw3`: USDC out of the perp balance to an address on Arbitrum. The venue takes its fee
-/// (1 USDC in live `withdraw` rows) out of the amount.
+/// ([`WITHDRAW_FEE`]) out of the amount.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Withdraw3 {
     destination: String,

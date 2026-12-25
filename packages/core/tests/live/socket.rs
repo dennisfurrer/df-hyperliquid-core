@@ -13,6 +13,7 @@
 mod tapped;
 
 use std::path::PathBuf;
+use std::time::Duration;
 
 use df_hyperliquid_core::Network;
 use df_hyperliquid_core::client::native::Feed;
@@ -46,6 +47,33 @@ enum Sends {
     /// Only when something happens (a notification, an order changing, an outcome settling):
     /// nothing within the wait is no failure.
     OnChange,
+}
+
+/// The venue closes the whole socket on a coin it does not know, such as an outcome settled long ago.
+/// The feed finds which subscription it was, stops sending it, and the others go on.
+#[tokio::test]
+#[ignore = "mainnet"]
+async fn a_settled_outcome_does_not_keep_the_other_subscriptions_down() {
+    let bbo = |coin: &str| Subscription::Bbo { coin: coin.to_owned() };
+    let mut session = Session::new(Network::Mainnet);
+    for subscription in [bbo("BTC"), bbo("#10"), Subscription::Trades { coin: "#10".to_owned() }, bbo("ETH")] {
+        session.subscribe(subscription).unwrap();
+    }
+    let mut feed = Feed::start(session);
+    let deadline = Instant::now() + Duration::from_secs(30);
+    let (mut closed, mut held) = (0, Vec::new());
+    loop {
+        match timeout_at(deadline, feed.next()).await.expect("the other coins' data").unwrap() {
+            Event::Closed { retry, .. } => {
+                closed += 1;
+                held.extend(retry.held);
+            }
+            Event::Frame(frame) if matches!(*frame, Frame::Bbo(ref told) if told.coin == "ETH") => break,
+            _ => {}
+        }
+    }
+    assert_eq!(closed, 2, "two sockets to be sure");
+    assert_eq!(held, [bbo("#10"), Subscription::Trades { coin: "#10".to_owned() }]);
 }
 
 #[tokio::test]

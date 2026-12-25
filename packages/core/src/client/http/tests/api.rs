@@ -85,6 +85,24 @@ fn a_provider_s_429_holds_back_reads_and_no_action() {
     assert_eq!((provider.minute, provider.refused, provider.cooldown_ms), (20, 1, 3_600_000));
 }
 
+/// An answer's `rate-limit-remaining` is kept until another says otherwise: an answer without one, or
+/// one that does not read, changes nothing.
+#[test]
+fn what_is_left_of_the_congestion_share_is_kept_from_the_last_answer_that_said() {
+    let said = |left: Option<&str>| {
+        let headers = left.map(|left| ("Rate-Limit-Remaining".to_owned(), left.to_owned())).into_iter().collect();
+        Ok(Response { status: 200, headers, body: b"{}".to_vec() })
+    };
+    let answers = [said(None), said(Some("0.985")), said(None), said(Some("much")), said(Some("0"))];
+    let client = Client::reader(Wire::answering(answers), Network::Mainnet, clock);
+    let kept = [(); 5].map(|()| {
+        block_on(client.post(EXCHANGE, r#"{"action":{"type":"noop"},"nonce":1}"#.to_owned())).unwrap();
+        client.spent().rate_limit_remaining.map(|left| left.to_wire())
+    });
+    let [first, second, third, fourth, last] = kept.each_ref().map(Option::as_deref);
+    assert_eq!((first, second, third, fourth, last), (None, Some("0.985"), Some("0.985"), Some("0.985"), Some("0")));
+}
+
 /// A wire that takes every request and answers none.
 struct Silent(Cell<usize>);
 
