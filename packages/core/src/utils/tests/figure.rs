@@ -29,6 +29,13 @@ fn a_number_keeps_every_digit_it_was_written_with() {
         ("2.5E3", Some(Dec::from_int(2500))),
         ("-4.2e-1", Dec::new(-42, 2)),
         ("1e-30", Some(Dec::ZERO)),
+        ("0.0027028705414248685", Dec::new(2_702_870_541_424_869, 18)), // Live, HLP's `leaderFraction`.
+        ("-0.0007904828725729887", Dec::new(-790_482_872_572_989, 18)), // The docs' example.
+        ("4.5e-19", Some(Dec::ZERO)),
+        ("5e-19", Dec::new(1, 18)),
+        ("1e-2147483648", Some(Dec::ZERO)),
+        ("0e99", Some(Dec::ZERO)),
+        ("1e39", None),
         ("41085245.621082", Dec::new(41_085_245_621_082, 6)),
     ] {
         assert_eq!(serde_json::from_str::<Figure>(text).unwrap().to_dec(), value, "{text}");
@@ -37,7 +44,20 @@ fn a_number_keeps_every_digit_it_was_written_with() {
 
 #[test]
 fn anything_but_a_number_is_refused() {
-    for bad in ["true", "\"abc\"", "{}", "[1]", "null", "\"\""] {
+    for bad in [
+        "true",
+        "\"abc\"",
+        "{}",
+        "[1]",
+        "null",
+        "\"\"",
+        "\"1-2\"",
+        "\"-\"",
+        "\".\"",
+        "\"1e5e5\"",
+        "\"1e\"",
+        "\"1.2.3\"",
+    ] {
         assert!(serde_json::from_str::<Figure>(bad).is_err(), "{bad}");
     }
 }

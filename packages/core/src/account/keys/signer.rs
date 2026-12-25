@@ -10,7 +10,7 @@ use std::future::Future;
 use k256::ecdsa::{Signature as CurveSignature, SigningKey};
 use serde::{Serialize, Serializer, ser::SerializeStruct};
 #[cfg(feature = "sign")]
-use zeroize::{ZeroizeOnDrop, Zeroizing};
+use zeroize::{Zeroize, ZeroizeOnDrop, Zeroizing};
 
 #[cfg(feature = "sign")]
 use crate::account::keys::curve::{self, backend};
@@ -202,8 +202,15 @@ const _: fn() = || {
 /// never holds one: its wallet signs.
 #[cfg(feature = "sign")]
 pub struct LocalKey {
-    key: SigningKey,
+    /// On the heap, so moving a [`LocalKey`] copies a pointer and leaves no secret behind it.
+    held: Box<Held>,
     address: Address,
+}
+
+/// The secret in the two forms a signature may need.
+#[cfg(feature = "sign")]
+struct Held {
+    key: SigningKey,
     signing: backend::Key,
 }
 
@@ -211,10 +218,18 @@ pub struct LocalKey {
 impl LocalKey {
     /// From the 32 secret bytes; [`SignError::NotAKey`] when they are not a valid key.
     pub fn from_bytes(secret: &[u8; 32]) -> Result<Self, SignError> {
+        let made = LocalKey::make(secret);
+        overwrite_used_stack();
+        made
+    }
+
+    /// Its own frame, so that [`overwrite_used_stack`] reaches everything it and k256 leave there.
+    #[inline(never)]
+    fn make(secret: &[u8; 32]) -> Result<Self, SignError> {
         let key = SigningKey::from_bytes(secret.into()).map_err(|_| SignError::NotAKey)?;
         let address = curve::address_of(key.verifying_key());
         let signing = backend::Key::new(&key)?;
-        Ok(LocalKey { key, address, signing })
+        Ok(LocalKey { held: Box::new(Held { key, signing }), address })
     }
 
     /// Thirty-two bytes of hex, `0x` optional. A rejected key is never quoted back.
@@ -233,14 +248,24 @@ impl LocalKey {
     /// RFC 6979, so the same digest always signs the same; low-s. With the `secp256k1` feature on
     /// a native target libsecp256k1 signs, otherwise k256; both give the same bytes.
     pub fn sign_digest(&self, digest: &[u8; 32]) -> Result<Signature, SignError> {
-        self.signing.sign(&self.key, digest)
+        self.held.signing.sign(&self.held.key, digest)
     }
 
     /// The k256 key, for the tests and the fuzz target that hold the two backends together.
     #[cfg(all(any(test, fuzzing), feature = "secp256k1", not(target_arch = "wasm32")))]
     pub(crate) const fn curve_key(&self) -> &SigningKey {
-        &self.key
+        &self.held.key
     }
+}
+
+/// Writes zeros over the stack the call before this one used. Moved values and the arithmetic that
+/// derives the public key leave copies of the secret there, and no destructor reaches them.
+#[cfg(feature = "sign")]
+#[inline(never)]
+fn overwrite_used_stack() {
+    let mut used = Zeroizing::new([0u8; 16 * 1024]);
+    used.as_mut_slice().zeroize();
+    std::hint::black_box(&used);
 }
 
 #[cfg(feature = "sign")]

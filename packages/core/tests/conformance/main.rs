@@ -5,10 +5,12 @@
 // A test crate: clippy's allowance for tests covers `#[test]` functions only, not their helpers.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
+mod additions;
 mod base;
 mod deploy;
 mod hip4;
 mod lend;
+mod multi_sig;
 mod parity;
 mod stake;
 mod trade;

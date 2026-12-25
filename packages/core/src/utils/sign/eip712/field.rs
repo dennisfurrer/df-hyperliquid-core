@@ -8,6 +8,9 @@ use crate::utils::sign::eip712::word::{address_word, uint256, word, word_decimal
 use crate::utils::sign::keccak::{Keccak256, keccak256};
 use crate::utils::sign::msgpack::Value;
 
+/// `2^53 - 1`: the largest integer JavaScript reads from a JSON number without rounding.
+const JS_EXACT: u64 = (1 << 53) - 1;
+
 /// A typed struct field's value, tagged with its Solidity type.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
@@ -80,6 +83,7 @@ impl Field<'_> {
         match self {
             Field::String(text) => Json::String((*text).to_owned()),
             Field::Address(address) => Json::String(address.to_hex()),
+            Field::Uint64(number) if *number > JS_EXACT => Json::String(number.to_string()),
             Field::Uint64(number) => Json::Number(number.to_string()),
             Field::Bytes32(bytes) => Json::String(hex::encode_prefixed(bytes)),
             Field::Bool(value) => Json::Bool(*value),

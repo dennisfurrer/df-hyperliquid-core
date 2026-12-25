@@ -12,6 +12,9 @@
 //! `uint256` and `int8` to `int256` by eights, structs named in `types`, and
 //! arrays of any of them, sized or not.
 
+use std::cell::RefCell;
+use std::collections::HashMap;
+
 use crate::utils::json::{BadJson, Json};
 use crate::utils::sign::keccak::{Keccak256, keccak256};
 use crate::utils::{Address, hex};
@@ -91,8 +94,12 @@ const DOMAIN_FIELDS: [(&str, &str); 5] = [
     ("salt", "bytes32"),
 ];
 
-/// The `types` object: each struct's name and its fields.
-struct Types(Vec<(String, Json)>);
+/// The `types` object: each struct's name and its fields, and each type hash once it is made, so a
+/// list of many structs does not encode its type for every one of them.
+struct Types {
+    listed: Vec<(String, Json)>,
+    hashes: RefCell<HashMap<String, [u8; 32]>>,
+}
 
 impl Types {
     /// The data's types, with `EIP712Domain` read from the domain's keys when
@@ -112,12 +119,12 @@ impl Types {
                 .collect();
             all.push(("EIP712Domain".to_owned(), Json::Array(fields)));
         }
-        Types(all)
+        Types { listed: all, hashes: RefCell::new(HashMap::new()) }
     }
 
     fn fields(&self, name: &str) -> Result<Vec<(&str, &str)>, BadTypedData> {
         let list = self
-            .0
+            .listed
             .iter()
             .find(|(key, _)| key == name)
             .and_then(|(_, list)| list.as_array())
@@ -132,7 +139,7 @@ impl Types {
     }
 
     fn is_struct(&self, name: &str) -> bool {
-        self.0.iter().any(|(key, _)| key == name)
+        self.listed.iter().any(|(key, _)| key == name)
     }
 
     /// `Name(type field,...)` for `name`, then each struct it reaches, sorted
@@ -177,11 +184,20 @@ impl Types {
         Ok(())
     }
 
+    fn type_hash(&self, name: &str) -> Result<[u8; 32], BadTypedData> {
+        if let Some(hash) = self.hashes.borrow().get(name) {
+            return Ok(*hash);
+        }
+        let hash = keccak256(self.encode_type(name)?.as_bytes());
+        self.hashes.borrow_mut().insert(name.to_owned(), hash);
+        Ok(hash)
+    }
+
     fn hash_struct(&self, name: &str, value: &Json, depth: usize) -> Result<[u8; 32], BadTypedData> {
         if depth > DEEPEST {
             return Err(shape("structs nest too deep"));
         }
-        let mut sponge = Keccak256::new().chain(&keccak256(self.encode_type(name)?.as_bytes()));
+        let mut sponge = Keccak256::new().chain(&self.type_hash(name)?);
         for (field, kind) in self.fields(name)? {
             let held = value.get(field).ok_or_else(|| shape(format!("`{name}` has no `{field}`")))?;
             sponge = sponge.chain(&self.encode(kind, held, depth)?);
@@ -216,11 +232,32 @@ impl Types {
     fn text_fields(&self, name: &str, value: &Json) -> Result<Vec<(String, String)>, BadTypedData> {
         self.fields(name)?
             .into_iter()
-            .map(|(field, _)| {
+            .map(|(field, kind)| {
                 let held = value.get(field).ok_or_else(|| shape(format!("`{name}` has no `{field}`")))?;
-                Ok((field.to_owned(), text(held)))
+                Ok((field.to_owned(), text(&self.hashed_part(kind, held)?)))
             })
             .collect()
+    }
+
+    /// `value` with only the keys its type lists, at every level and in the type's order: a key the
+    /// type leaves out is not hashed, so it is not shown as part of what is signed.
+    fn hashed_part(&self, kind: &str, value: &Json) -> Result<Json, BadTypedData> {
+        if let Some(open) = kind.rfind('[')
+            && kind.ends_with(']')
+        {
+            let items = value.as_array().unwrap_or_default().iter();
+            return Ok(Json::Array(items.map(|item| self.hashed_part(&kind[..open], item)).collect::<Result<_, _>>()?));
+        }
+        if !self.is_struct(kind) {
+            return Ok(value.clone());
+        }
+        let mut entries = Vec::new();
+        for (field, kind) in self.fields(kind)? {
+            if let Some(held) = value.get(field) {
+                entries.push((field.to_owned(), self.hashed_part(kind, held)?));
+            }
+        }
+        Ok(Json::Object(entries))
     }
 }
 
@@ -381,7 +418,11 @@ fn text(value: &Json) -> String {
         Json::Null => "null".to_owned(),
         Json::Bool(flag) => flag.to_string(),
         Json::Number(digits) | Json::String(digits) => digits.clone(),
-        Json::Array(items) => format!("[{}]", items.iter().map(text).collect::<Vec<_>>().join(", ")),
+        // Text is quoted within a list, or `["a", "b"]` would read as `["a, b"]`.
+        Json::Array(items) => {
+            let one = |item: &Json| if item.as_str().is_some() { item.compact() } else { text(item) };
+            format!("[{}]", items.iter().map(one).collect::<Vec<_>>().join(", "))
+        }
         Json::Object(_) => value.compact(),
     }
 }

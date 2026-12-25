@@ -179,20 +179,24 @@ impl<H: Http, S> Client<H, S> {
 #[cfg(feature = "sign")]
 impl<H: Http, S: Signer> Client<H, S> {
     /// Signs an L1 action at the next nonce and sends it once.
-    pub async fn send(&self, action: &impl L1Action) -> Result<Accepted, SendError> {
+    pub async fn send(&self, action: &(impl L1Action + ?Sized)) -> Result<Accepted, SendError> {
         self.send_at(action, self.next_nonce()).await
     }
 
     /// Signs an L1 action at `nonce` and sends it once. The nonce must be new
     /// for this signer; [`Client::send`] takes care of that.
-    pub async fn send_at(&self, action: &impl L1Action, nonce: u64) -> Result<Accepted, SendError> {
+    pub async fn send_at(&self, action: &(impl L1Action + ?Sized), nonce: u64) -> Result<Accepted, SendError> {
         let body = self.sign_at(action, nonce, self.expiry()).await?;
         Ok(exchange(&self.api, body).await?)
     }
 
     /// Signs an L1 action at the next nonce and sends it once; the venue refuses it once
     /// `expires_after` (unix milliseconds) has passed. See [`Client::expiring_after`].
-    pub async fn send_expiring(&self, action: &impl L1Action, expires_after: u64) -> Result<Accepted, SendError> {
+    pub async fn send_expiring(
+        &self,
+        action: &(impl L1Action + ?Sized),
+        expires_after: u64,
+    ) -> Result<Accepted, SendError> {
         let body = self.sign_at(action, self.next_nonce(), Some(expires_after)).await?;
         Ok(exchange(&self.api, body).await?)
     }
@@ -200,7 +204,7 @@ impl<H: Http, S: Signer> Client<H, S> {
     /// Signs a user-signed action under this network's chain and sends it
     /// once. Its nonce is the one it was built with ([`Client::next_nonce`]
     /// gives one). Only the account's own key may sign these.
-    pub async fn send_user(&self, action: &impl UserAction) -> Result<Accepted, SendError> {
+    pub async fn send_user(&self, action: &(impl UserAction + ?Sized)) -> Result<Accepted, SendError> {
         Ok(exchange(&self.api, self.sign_user(action).await?).await?)
     }
 
@@ -235,7 +239,7 @@ impl<H: Http, S: Signer> Client<H, S> {
     /// # Ok(())
     /// # }
     /// ```
-    pub async fn sign(&self, action: &impl L1Action) -> Result<String, SignError> {
+    pub async fn sign(&self, action: &(impl L1Action + ?Sized)) -> Result<String, SignError> {
         self.sign_at(action, self.next_nonce(), self.expiry()).await
     }
 
@@ -243,7 +247,7 @@ impl<H: Http, S: Signer> Client<H, S> {
     /// [`Client::expiring_after`] says.
     pub async fn sign_at(
         &self,
-        action: &impl L1Action,
+        action: &(impl L1Action + ?Sized),
         nonce: u64,
         expires_after: Option<u64>,
     ) -> Result<String, SignError> {
@@ -254,7 +258,7 @@ impl<H: Http, S: Signer> Client<H, S> {
 
     /// Signs a user-signed action and gives its `/exchange` body without sending it, as
     /// [`Client::sign`] does an L1 action's.
-    pub async fn sign_user(&self, action: &impl UserAction) -> Result<String, SignError> {
+    pub async fn sign_user(&self, action: &(impl UserAction + ?Sized)) -> Result<String, SignError> {
         let network = self.network();
         let signature = self.signed(&Domain::user_signed(network), &action.typed(network)).await?;
         Ok(action.body(&signature, network))

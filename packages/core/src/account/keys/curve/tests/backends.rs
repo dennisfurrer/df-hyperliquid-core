@@ -60,8 +60,8 @@ fn both_backends_sign_to_the_same_bytes_and_recover_the_signer() {
     }
 }
 
-/// RFC 6979 reduces a digest at or above the group order before deriving the nonce, and
-/// libsecp256k1 does not; such digests still sign to the same bytes. Found by the fuzz target.
+/// RFC 6979 reduces a digest at or above the group order before deriving the nonce. Both libraries
+/// do, k256 since 0.14.
 #[test]
 fn a_digest_at_or_above_the_group_order_signs_the_same() {
     let mut above = ORDER;

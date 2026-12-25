@@ -20,6 +20,20 @@ fn every_kind() -> TypedStruct<'static> {
         .field("nonce", Field::Uint64(1_790_412_105_001))
 }
 
+/// JavaScript rounds a JSON number past `2^53 - 1`, so a wallet would sign another digest: it is
+/// written as a string there, which wallets read as the same integer.
+#[test]
+fn a_uint64_javascript_would_round_goes_to_the_wallet_as_text() {
+    let domain = Domain::user_signed(Network::Mainnet);
+    for (wei, written) in [(9_007_199_254_740_991, "9007199254740991"), (9_007_199_254_740_993, "\"9007199254740993\"")]
+    {
+        let data = TypedStruct::new("Stake").field("wei", Field::Uint64(wei));
+        let json = data.wallet_json(&domain);
+        assert!(json.contains(&format!("\"wei\":{written}")), "{json}");
+        assert_eq!(digest_of_wallet_json(&json), Ok(data.digest(&domain)));
+    }
+}
+
 /// The same digest for every field kind under either domain, and a different one for any changed
 /// value or order.
 #[test]

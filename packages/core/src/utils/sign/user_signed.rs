@@ -11,7 +11,7 @@ use crate::client::http::body;
 use crate::client::network::Network;
 use crate::utils::address::Address;
 use crate::utils::sign::eip712::{Domain, Field, TypedStruct};
-use crate::utils::sign::msgpack::Map;
+use crate::utils::sign::msgpack::{Map, Value};
 
 /// What an action calls its nonce. The older actions (`usdSend`, `spotSend`,
 /// `withdraw3`) say `time`; the number is the same.
@@ -75,12 +75,26 @@ impl<'a> UserSigned<'a> {
     /// The action as posted on `network`, in wire order.
     #[must_use]
     pub fn action(&self, network: Network) -> Map {
+        self.action_with(network, Field::to_wire)
+    }
+
+    /// [`UserSigned::action`] as it goes into a multi-sig, whose hash covers the action as the venue
+    /// writes it back: its `bytes` as [`Value::Bytes`], posted as the same hex and hashed as bytes.
+    #[must_use]
+    pub fn multi_sig_action(&self, network: Network) -> Map {
+        self.action_with(network, |field| match field {
+            Field::Bytes(bytes) => Value::Bytes(bytes.to_vec()),
+            field => field.to_wire(),
+        })
+    }
+
+    fn action_with(&self, network: Network, wire: impl Fn(&Field<'a>) -> Value) -> Map {
         let mut map = Map::new()
             .put("type", self.kind)
             .put("signatureChainId", network.signature_chain_id_hex())
             .put("hyperliquidChain", network.hyperliquid_chain());
         for (name, value) in &self.fields {
-            map = map.put(*name, value.to_wire());
+            map = map.put(*name, wire(value));
         }
         map.put(self.nonce_key.as_str(), self.nonce)
     }
@@ -176,6 +190,14 @@ pub trait UserAction {
     #[must_use]
     fn digest(&self, network: Network) -> [u8; 32] {
         self.user_signed().digest(network)
+    }
+
+    /// [`UserSigned::multi_sig_action`]: the action as it goes into a multi-sig. Written apart by an
+    /// action the venue writes back differently than it is posted alone, such as
+    /// [`UserSetAbstraction`](crate::account::UserSetAbstraction).
+    #[must_use]
+    fn multi_sig_action(&self, network: Network) -> Map {
+        self.user_signed().multi_sig_action(network)
     }
 
     /// [`UserSigned::multi_sig_typed`]: what each signer of a multi-sig account signs.

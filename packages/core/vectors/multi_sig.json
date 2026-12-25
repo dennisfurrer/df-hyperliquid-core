@@ -1,0 +1,1151 @@
+{
+  "source": "Made by Hyperliquid's Python SDK 0.24.0 (hyperliquid-python-sdk) offline, the first of the two keys as outer signer: sign_multi_sig_l1_action_payload, add_multi_sig_types, add_multi_sig_fields, action_hash, user_signed_payload and sign_inner. On testnet they equal the SDK's sign_multi_sig_user_signed_action_payload and sign_multi_sig_action; on mainnet the domain's chain is 0xa4b1, the one the action names, where those two always sign for 0x66eee. `cancel.1` to `cancel.8` are there for the signatures with a leading zero among them.",
+  "keys": [
+    "0x0123456789012345678901234567890123456789012345678901234567890123",
+    "0x0707070707070707070707070707070707070707070707070707070707070707"
+  ],
+  "user": "0xa8d106881abe9a0b6ffd367788d6af91439d37f6",
+  "nonce": 1790412105001,
+  "cases": [
+    {
+      "name": "cancel.1",
+      "kind": "l1",
+      "isTestnet": false,
+      "vaultAddress": null,
+      "expiresAfter": null,
+      "action": {
+        "type": "multiSig",
+        "signatureChainId": "0xa4b1",
+        "signatures": [
+          {
+            "r": "0x23fe22a9337217dfc0b2ca2054ccafd2764456125cf79b68e6f56ba05a2d86fa",
+            "s": "0x3d6157c360bcc788cfac05d26c2d5ce7b6bd2dfc07e8c39e2c594d2c9eabcf02",
+            "v": 28
+          },
+          {
+            "r": "0x17a343c242d6120e1edfec8a5d8981417c7703aa884416bec3232262d27e8b2a",
+            "s": "0x2c2943a4f70f7f345b7a87816248d1609e0722208aadcafac16c8e0afa15336",
+            "v": 27
+          }
+        ],
+        "payload": {
+          "multiSigUser": "0xa8d106881abe9a0b6ffd367788d6af91439d37f6",
+          "outerSigner": "0x14791697260e4c9a71f18484c9f997b308e59325",
+          "action": {
+            "type": "cancel",
+            "cancels": [
+              {
+                "a": 0,
+                "o": 1
+              }
+            ]
+          }
+        }
+      },
+      "signature": {
+        "r": "0x5345709f15e38526d8757c89107dd0b4de559e842f1464904f3cf6459f2a0869",
+        "s": "0x6abd75d3c403869f6602808f6c9322bc86a0ebecc4ededa55dbf1e044aa0dd36",
+        "v": 28
+      }
+    },
+    {
+      "name": "cancel.1",
+      "kind": "l1",
+      "isTestnet": true,
+      "vaultAddress": null,
+      "expiresAfter": null,
+      "action": {
+        "type": "multiSig",
+        "signatureChainId": "0x66eee",
+        "signatures": [
+          {
+            "r": "0x3174530cdb6b8371a7b0960948648f10fed1f3f33e2bfcf859c8bf42676c6324",
+            "s": "0x381ccfc84bcf815d5cef4b19da3c4db5d2edae43858ddbc42bca5225e51a8eef",
+            "v": 27
+          },
+          {
+            "r": "0xae20a7a40e2164b672d5fe0a6f35b54b07aebf997700b5e7b7621a16eea12ab",
+            "s": "0x3e70fba3df44110d165d1c2aa340a93202c85cde38706b4f97001224880f7da3",
+            "v": 28
+          }
+        ],
+        "payload": {
+          "multiSigUser": "0xa8d106881abe9a0b6ffd367788d6af91439d37f6",
+          "outerSigner": "0x14791697260e4c9a71f18484c9f997b308e59325",
+          "action": {
+            "type": "cancel",
+            "cancels": [
+              {
+                "a": 0,
+                "o": 1
+              }
+            ]
+          }
+        }
+      },
+      "signature": {
+        "r": "0x1d5733114f93e103876bbf0f07751a7accdd7386edafb366cbae1aae8c08d39e",
+        "s": "0x37f1a2e6f871413c11652f9363a3d9928ab7cdd20bb451c8652820234d48f153",
+        "v": 28
+      }
+    },
+    {
+      "name": "cancel.2",
+      "kind": "l1",
+      "isTestnet": false,
+      "vaultAddress": null,
+      "expiresAfter": null,
+      "action": {
+        "type": "multiSig",
+        "signatureChainId": "0xa4b1",
+        "signatures": [
+          {
+            "r": "0x8ea3264c6206fb721da0d0015d33f33fa48599484be21e471a5569c0194fa87",
+            "s": "0x4ff3995327d029ec1e7d9d9e8138b9247a2d5da2d299c4ad79d359acb2a6d4f4",
+            "v": 27
+          },
+          {
+            "r": "0x97a412468b38062674b0cdc8bbb606df8c6a41fcda53f19a744fcd1d3f252387",
+            "s": "0x62f03829a5157094376b264455bd1b9f9563746800f84fa85b9665b6f09aa4dd",
+            "v": 28
+          }
+        ],
+        "payload": {
+          "multiSigUser": "0xa8d106881abe9a0b6ffd367788d6af91439d37f6",
+          "outerSigner": "0x14791697260e4c9a71f18484c9f997b308e59325",
+          "action": {
+            "type": "cancel",
+            "cancels": [
+              {
+                "a": 0,
+                "o": 2
+              }
+            ]
+          }
+        }
+      },
+      "signature": {
+        "r": "0x24a661ea057adc683a31a82ac9715f01529117cbe6f4943611067c201328d39f",
+        "s": "0x434a1903c100bc75dd17bb682765b90562dd3417a6eafcadcee9ac32892940a8",
+        "v": 28
+      }
+    },
+    {
+      "name": "cancel.2",
+      "kind": "l1",
+      "isTestnet": true,
+      "vaultAddress": null,
+      "expiresAfter": null,
+      "action": {
+        "type": "multiSig",
+        "signatureChainId": "0x66eee",
+        "signatures": [
+          {
+            "r": "0x55aecd20f601bd2395a68774a07b07b29383593cc7dbbbb417dab6fb16e83e9e",
+            "s": "0x662cf577958401f087b321f286b6d72bae4df5fd6add7dd3331105fecac4d36b",
+            "v": 28
+          },
+          {
+            "r": "0xdb04b96dfdb59609ceab9aaacd2a2a0855fa0cd962f50c13cf6042ba4f75576c",
+            "s": "0x7520876f353f22f1fabcf6eb78c18003891bbfb837bf2a163dea2af31f76ff91",
+            "v": 27
+          }
+        ],
+        "payload": {
+          "multiSigUser": "0xa8d106881abe9a0b6ffd367788d6af91439d37f6",
+          "outerSigner": "0x14791697260e4c9a71f18484c9f997b308e59325",
+          "action": {
+            "type": "cancel",
+            "cancels": [
+              {
+                "a": 0,
+                "o": 2
+              }
+            ]
+          }
+        }
+      },
+      "signature": {
+        "r": "0x87edacd88e40756378dab8ebd407756f10ccc4a03f4a61402a8ccb0be67e1662",
+        "s": "0x678a4fe8bd615718d0631d575ddba816de47d78c0be0d9663698a4c0888975f8",
+        "v": 27
+      }
+    },
+    {
+      "name": "cancel.3",
+      "kind": "l1",
+      "isTestnet": false,
+      "vaultAddress": null,
+      "expiresAfter": null,
+      "action": {
+        "type": "multiSig",
+        "signatureChainId": "0xa4b1",
+        "signatures": [
+          {
+            "r": "0x27a9c9ee0ed7e74b8a10e1ce32ca24d53af0ac4cda95035d8d049e9792fdebbc",
+            "s": "0x3741d0e2873850b180e478a0ed88a684205f9c66dfa3a734c07d66120de18fbd",
+            "v": 28
+          },
+          {
+            "r": "0xf1b1d69a56938dac083c4fe07e5d22690d7cbcaf5de42cf9d01fb7ad344d51fe",
+            "s": "0x18a6431e7741e406911b109169fe3d1ddccdf98b42de63eb154f2c49694ab607",
+            "v": 27
+          }
+        ],
+        "payload": {
+          "multiSigUser": "0xa8d106881abe9a0b6ffd367788d6af91439d37f6",
+          "outerSigner": "0x14791697260e4c9a71f18484c9f997b308e59325",
+          "action": {
+            "type": "cancel",
+            "cancels": [
+              {
+                "a": 0,
+                "o": 3
+              }
+            ]
+          }
+        }
+      },
+      "signature": {
+        "r": "0xf03123cdb0b69ff7d51b511ecbb6d53c060eb5ce324e1994f0513eaa94280024",
+        "s": "0x6821fdfad735b1d3bf9edadc66a7a37a7f49a250521f1e89d3178fa6e69d14d7",
+        "v": 27
+      }
+    },
+    {
+      "name": "cancel.3",
+      "kind": "l1",
+      "isTestnet": true,
+      "vaultAddress": null,
+      "expiresAfter": null,
+      "action": {
+        "type": "multiSig",
+        "signatureChainId": "0x66eee",
+        "signatures": [
+          {
+            "r": "0x7e515d827b7ee7b3ed6da3fcc5f64e24c3d753b02e40e848cec71b1865f2b7f8",
+            "s": "0x6428369921a814e6766cbdd253506e7022217c8787f51fc729009970aa0d9d7b",
+            "v": 27
+          },
+          {
+            "r": "0x97b887f70fdf672d7e9d4f638c03e52c6a7d37154b8195d1496023b5719dd333",
+            "s": "0x36a272683af4bcdeb7499edf6bfb6ea8ff0edaf4d360080972538f9f1d46661d",
+            "v": 27
+          }
+        ],
+        "payload": {
+          "multiSigUser": "0xa8d106881abe9a0b6ffd367788d6af91439d37f6",
+          "outerSigner": "0x14791697260e4c9a71f18484c9f997b308e59325",
+          "action": {
+            "type": "cancel",
+            "cancels": [
+              {
+                "a": 0,
+                "o": 3
+              }
+            ]
+          }
+        }
+      },
+      "signature": {
+        "r": "0x3e3c8a8e374d475483af3fab12917c1924f4bcc8f384f559543922d42fe2d0e3",
+        "s": "0x75f4767aa8ce1bc0e591c0299f12f018b780ab85db9a4f8c33b589b0ad185d1b",
+        "v": 27
+      }
+    },
+    {
+      "name": "cancel.4",
+      "kind": "l1",
+      "isTestnet": false,
+      "vaultAddress": null,
+      "expiresAfter": null,
+      "action": {
+        "type": "multiSig",
+        "signatureChainId": "0xa4b1",
+        "signatures": [
+          {
+            "r": "0x8be2922fa8d699f6915fdfdf9e2062235a67f46ed8be66322cc1a0a2883144a7",
+            "s": "0x10484645ed8bc9e2444d8a74a5a0c0745bfbba3fbfca448b8dd5ac35e6794ce6",
+            "v": 27
+          },
+          {
+            "r": "0x9f929a2082585346d6a2db0509c4b3374715403470accff0368d772b2c52586f",
+            "s": "0xcaa96558f47e5ffa0d38c21348c16fe36bb0107c9a28a7cc5e0b5d41462948d",
+            "v": 28
+          }
+        ],
+        "payload": {
+          "multiSigUser": "0xa8d106881abe9a0b6ffd367788d6af91439d37f6",
+          "outerSigner": "0x14791697260e4c9a71f18484c9f997b308e59325",
+          "action": {
+            "type": "cancel",
+            "cancels": [
+              {
+                "a": 0,
+                "o": 4
+              }
+            ]
+          }
+        }
+      },
+      "signature": {
+        "r": "0xc289c8996fc6ebf974b1fef1033290d34664bf7308d9b73af2b292dc1f100a0f",
+        "s": "0x5a66af430eb7340f4c84e4113db178a19c1c7a961885a0cca5de592a32c72904",
+        "v": 28
+      }
+    },
+    {
+      "name": "cancel.4",
+      "kind": "l1",
+      "isTestnet": true,
+      "vaultAddress": null,
+      "expiresAfter": null,
+      "action": {
+        "type": "multiSig",
+        "signatureChainId": "0x66eee",
+        "signatures": [
+          {
+            "r": "0xa96e1aaacf23d52086bb166a87f8a71221657fda927497a90047479d8fc187a8",
+            "s": "0x1361130ce0b9b92a40449c0143d52737688599dcaba45fca2a2a525797228cd3",
+            "v": 28
+          },
+          {
+            "r": "0x9044560f4dd5d36c28f42c032f01711f9618b1682ef7be66e0123efee893d5cb",
+            "s": "0x904c0e1ea29aa5de99d066b089c635eeba370b194ad837b9118171654572485",
+            "v": 27
+          }
+        ],
+        "payload": {
+          "multiSigUser": "0xa8d106881abe9a0b6ffd367788d6af91439d37f6",
+          "outerSigner": "0x14791697260e4c9a71f18484c9f997b308e59325",
+          "action": {
+            "type": "cancel",
+            "cancels": [
+              {
+                "a": 0,
+                "o": 4
+              }
+            ]
+          }
+        }
+      },
+      "signature": {
+        "r": "0xa83cbec0ac10565f210d931f16db964064804c81b6a7a236240c1bc5c3c745ef",
+        "s": "0x1add7fdf4837df0aa1a9bffa438854d467f70e03dfe8bb167a1de70e2d496bf3",
+        "v": 27
+      }
+    },
+    {
+      "name": "cancel.5",
+      "kind": "l1",
+      "isTestnet": false,
+      "vaultAddress": null,
+      "expiresAfter": null,
+      "action": {
+        "type": "multiSig",
+        "signatureChainId": "0xa4b1",
+        "signatures": [
+          {
+            "r": "0x6e9baabc5d0b8a136e7816d0a9c5bf7d753c591e27a63f4e9b0c073f9e9f1a59",
+            "s": "0x1a035168d171afa6dda4fc597daabe4691e0acde75c55b7efd72af38a2f20f5b",
+            "v": 28
+          },
+          {
+            "r": "0xb83c4a4281ec01215598e1f0e756f6df71bd24938e0b12930cadddf6179299ce",
+            "s": "0x3df734614a4b18a792666e2feaeb77a7d563170347a6054da8a8c805b605b10d",
+            "v": 28
+          }
+        ],
+        "payload": {
+          "multiSigUser": "0xa8d106881abe9a0b6ffd367788d6af91439d37f6",
+          "outerSigner": "0x14791697260e4c9a71f18484c9f997b308e59325",
+          "action": {
+            "type": "cancel",
+            "cancels": [
+              {
+                "a": 0,
+                "o": 5
+              }
+            ]
+          }
+        }
+      },
+      "signature": {
+        "r": "0x2dc93e3c3093b4b51ada7733fe28a7af3d5e26305570db130c6c777ae65e7191",
+        "s": "0x5d81b207f3c378029db1ef3ca301a2661294aad2d768fa8fba48975c0287d28f",
+        "v": 27
+      }
+    },
+    {
+      "name": "cancel.5",
+      "kind": "l1",
+      "isTestnet": true,
+      "vaultAddress": null,
+      "expiresAfter": null,
+      "action": {
+        "type": "multiSig",
+        "signatureChainId": "0x66eee",
+        "signatures": [
+          {
+            "r": "0x1e7cb976f57836e342aac022b65b51ea4a53e33458d1f294650dc64e0cda0c9a",
+            "s": "0x45ca0c2f49c1b3e2952b8b6c3262f34ff1ff578b59ee9d825ca30dfe27880d15",
+            "v": 28
+          },
+          {
+            "r": "0x4e3b6dd11dd69254a8cb7a5db01f36ebdbe7abc3cd634fdc0036f47a8e041791",
+            "s": "0x3e18a2ee567ee37da0434204353ec952b87af9dc45d654e5b62460df2e2a8ea5",
+            "v": 28
+          }
+        ],
+        "payload": {
+          "multiSigUser": "0xa8d106881abe9a0b6ffd367788d6af91439d37f6",
+          "outerSigner": "0x14791697260e4c9a71f18484c9f997b308e59325",
+          "action": {
+            "type": "cancel",
+            "cancels": [
+              {
+                "a": 0,
+                "o": 5
+              }
+            ]
+          }
+        }
+      },
+      "signature": {
+        "r": "0x25d960b72d97e32ca30d56c3ff7217e1f868f657764a918dc46bb81759ce734c",
+        "s": "0x73b5b8fd750830bb95b20dbf85e7df6ab83359fad0056a6b1afb47cba2b0605e",
+        "v": 28
+      }
+    },
+    {
+      "name": "cancel.6",
+      "kind": "l1",
+      "isTestnet": false,
+      "vaultAddress": null,
+      "expiresAfter": null,
+      "action": {
+        "type": "multiSig",
+        "signatureChainId": "0xa4b1",
+        "signatures": [
+          {
+            "r": "0x50372f1d33aac87b9b07659df5555c4b239197fb8e19bf992f71440a1e00021c",
+            "s": "0x72f396782beb9b1bb87ee1a03806c340ebeccc502ad87fcc1265e549bee69f67",
+            "v": 28
+          },
+          {
+            "r": "0xca9f8a5f64e6a33503df0aea305d0beb2244283999674c6d1be959890068149c",
+            "s": "0x71cb65527163cac19a8c0cfcd1dd00554acfd1fac8d0ecf9508628dba7e79427",
+            "v": 28
+          }
+        ],
+        "payload": {
+          "multiSigUser": "0xa8d106881abe9a0b6ffd367788d6af91439d37f6",
+          "outerSigner": "0x14791697260e4c9a71f18484c9f997b308e59325",
+          "action": {
+            "type": "cancel",
+            "cancels": [
+              {
+                "a": 0,
+                "o": 6
+              }
+            ]
+          }
+        }
+      },
+      "signature": {
+        "r": "0xbf671539407a3504f72dac5976f311b61b2ffd7baa3469c518053216c7da9b49",
+        "s": "0x5b47ed8c7c6dfa2c84f121019838b8efc32a2995ce040426939110a8478fdc32",
+        "v": 28
+      }
+    },
+    {
+      "name": "cancel.6",
+      "kind": "l1",
+      "isTestnet": true,
+      "vaultAddress": null,
+      "expiresAfter": null,
+      "action": {
+        "type": "multiSig",
+        "signatureChainId": "0x66eee",
+        "signatures": [
+          {
+            "r": "0xc7d2400bb492ae216c4ad9e707a60f3af9fddf0872f3b7b066fd6f3cda2d34c3",
+            "s": "0x32493b499bd4fc32007b540e8790e995f2d7efc49f4d6615c9309f57f901661a",
+            "v": 28
+          },
+          {
+            "r": "0xc5180e887582a33b444e4612819625c7c28de1179e778bb4503cb4bac6481713",
+            "s": "0xdca27879c32ad4df7e2456e6192d221efc135a13a3c200f9691fe961e9a8fe3",
+            "v": 27
+          }
+        ],
+        "payload": {
+          "multiSigUser": "0xa8d106881abe9a0b6ffd367788d6af91439d37f6",
+          "outerSigner": "0x14791697260e4c9a71f18484c9f997b308e59325",
+          "action": {
+            "type": "cancel",
+            "cancels": [
+              {
+                "a": 0,
+                "o": 6
+              }
+            ]
+          }
+        }
+      },
+      "signature": {
+        "r": "0x292fa9568dd9e29f3b6818eb981edca9936e86a3ca2db9ea908c8e09635bb09c",
+        "s": "0x6b68c9f00542f147994d04ef2a2f3c4f1adc15b91c8bd3a86c17c518681982a6",
+        "v": 28
+      }
+    },
+    {
+      "name": "cancel.7",
+      "kind": "l1",
+      "isTestnet": false,
+      "vaultAddress": null,
+      "expiresAfter": null,
+      "action": {
+        "type": "multiSig",
+        "signatureChainId": "0xa4b1",
+        "signatures": [
+          {
+            "r": "0x8b4b9e4c0d8dd25c2f7567f1cc5e8f2937b62d6f6e72b840d933111c8b3c3b74",
+            "s": "0x16d461a0cb3df02bbf8eae48b733f53fb3fe591c3c123d751fd2dbfe7175c496",
+            "v": 28
+          },
+          {
+            "r": "0xa3746d16239ff2000682a9339af7fb0c8a15635119e4a53f4dc9237ee2772a0f",
+            "s": "0x508873f3c50fc290cc3281c7e60e5acdea01a912fffe7109c95a6994e5c402cc",
+            "v": 27
+          }
+        ],
+        "payload": {
+          "multiSigUser": "0xa8d106881abe9a0b6ffd367788d6af91439d37f6",
+          "outerSigner": "0x14791697260e4c9a71f18484c9f997b308e59325",
+          "action": {
+            "type": "cancel",
+            "cancels": [
+              {
+                "a": 0,
+                "o": 7
+              }
+            ]
+          }
+        }
+      },
+      "signature": {
+        "r": "0x5d1087f1c17349a0ef169892f4b21ff814f0234c8b3746182c0fbc514be131e6",
+        "s": "0x5da3e448338c8956ceb7a197cec530e83c01490d6672b3dd19659be0357fd2ff",
+        "v": 27
+      }
+    },
+    {
+      "name": "cancel.7",
+      "kind": "l1",
+      "isTestnet": true,
+      "vaultAddress": null,
+      "expiresAfter": null,
+      "action": {
+        "type": "multiSig",
+        "signatureChainId": "0x66eee",
+        "signatures": [
+          {
+            "r": "0xa6f45e9e2740a28eda103adc913aed6dda5089015972e0810de2afcff7ed01",
+            "s": "0x3229f9ccdcf2698652090d482f06bdb83659e706b27ea992ca23bb4e5bc8e33d",
+            "v": 28
+          },
+          {
+            "r": "0xb965038c1b6e4634ba22f3613f6b7aae28fc9774959340de3ea2212ca8f633f9",
+            "s": "0x5de7de9eead6b889c70d51474ec6b64dacddea437a2a9f91a7f8e49ef038557b",
+            "v": 27
+          }
+        ],
+        "payload": {
+          "multiSigUser": "0xa8d106881abe9a0b6ffd367788d6af91439d37f6",
+          "outerSigner": "0x14791697260e4c9a71f18484c9f997b308e59325",
+          "action": {
+            "type": "cancel",
+            "cancels": [
+              {
+                "a": 0,
+                "o": 7
+              }
+            ]
+          }
+        }
+      },
+      "signature": {
+        "r": "0x72869633548f701cf6f7b1e1696f0722bdf0ca0f9a1b227397629a739780ee40",
+        "s": "0x786f5a8b384f4e054cf0c944c3279de0425303c288215cd38a00f453f990ca3f",
+        "v": 27
+      }
+    },
+    {
+      "name": "cancel.8",
+      "kind": "l1",
+      "isTestnet": false,
+      "vaultAddress": null,
+      "expiresAfter": null,
+      "action": {
+        "type": "multiSig",
+        "signatureChainId": "0xa4b1",
+        "signatures": [
+          {
+            "r": "0x7e72da8da561cc5cccc4180223ee5a0ac77690907d1209c10f718faffeb28080",
+            "s": "0x124bb350032ca194c40a35754c240703065970b9742ee17e9f03af3b3ec2386f",
+            "v": 27
+          },
+          {
+            "r": "0x9edb74dfc3b2023e5d792d811e4c07e8eb0edeb02d62879427a668140ebf6a44",
+            "s": "0x3ae05e24d157afcd413b31bb65258e45ae90f093b11026ec376bdce3f1d0000b",
+            "v": 27
+          }
+        ],
+        "payload": {
+          "multiSigUser": "0xa8d106881abe9a0b6ffd367788d6af91439d37f6",
+          "outerSigner": "0x14791697260e4c9a71f18484c9f997b308e59325",
+          "action": {
+            "type": "cancel",
+            "cancels": [
+              {
+                "a": 0,
+                "o": 8
+              }
+            ]
+          }
+        }
+      },
+      "signature": {
+        "r": "0xf272ee314d17e5362a08305d15acbdcb60bb08fc68640720d4306fef339c42af",
+        "s": "0x70c2bb20de5e916606f5fc9574056c18dbedd2c3869082ff93ea0e84e741c01a",
+        "v": 28
+      }
+    },
+    {
+      "name": "cancel.8",
+      "kind": "l1",
+      "isTestnet": true,
+      "vaultAddress": null,
+      "expiresAfter": null,
+      "action": {
+        "type": "multiSig",
+        "signatureChainId": "0x66eee",
+        "signatures": [
+          {
+            "r": "0x4f7d7551d0281baaaabb7f0427d4fb45fec8c39d4bc3963e518f944203d9ec61",
+            "s": "0x27308d1dcb508b7ed97836907b8bf5d7aab29ec7c9ceed1493a4cd135550d649",
+            "v": 27
+          },
+          {
+            "r": "0x22208150e393a46b3ccd83b1b7616b10ba8e182443a73dc75527acb8d64c0f32",
+            "s": "0x12d20108918756c2ae9a50488d19090225cb17d2c700a910f3f3b2e1e4e645d9",
+            "v": 28
+          }
+        ],
+        "payload": {
+          "multiSigUser": "0xa8d106881abe9a0b6ffd367788d6af91439d37f6",
+          "outerSigner": "0x14791697260e4c9a71f18484c9f997b308e59325",
+          "action": {
+            "type": "cancel",
+            "cancels": [
+              {
+                "a": 0,
+                "o": 8
+              }
+            ]
+          }
+        }
+      },
+      "signature": {
+        "r": "0x9929066d3a25525e20bc2259f718a6d566432321c578bbc064d968cda7a2840f",
+        "s": "0x42dca5250123fd8908e90f938f6e4e670fb0935b9b43a0a7e47c6d09cc56efc3",
+        "v": 28
+      }
+    },
+    {
+      "name": "cancel.vault",
+      "kind": "l1",
+      "isTestnet": false,
+      "vaultAddress": "0xdfc24b077bc1425ad1dea75bcb6f8158e10df303",
+      "expiresAfter": null,
+      "action": {
+        "type": "multiSig",
+        "signatureChainId": "0xa4b1",
+        "signatures": [
+          {
+            "r": "0xbee62cfc7fe205a20ea1f6aaf6a77912a20fd52364b1ba59b56ea7ed2cbfbac5",
+            "s": "0x21bcd2359fbf8152cb72825d7064cf98e322034cd37208db36bce4ed714d62fe",
+            "v": 28
+          },
+          {
+            "r": "0xba3a8a415e8ae57002110a52b49fdb69e6f7587d483be79e61d52dd435cdf3e4",
+            "s": "0x388bcba2a5a3416e0aded207bc18f057b967f6897d505967c38300ca7867b2f",
+            "v": 27
+          }
+        ],
+        "payload": {
+          "multiSigUser": "0xa8d106881abe9a0b6ffd367788d6af91439d37f6",
+          "outerSigner": "0x14791697260e4c9a71f18484c9f997b308e59325",
+          "action": {
+            "type": "cancel",
+            "cancels": [
+              {
+                "a": 0,
+                "o": 9
+              }
+            ]
+          }
+        }
+      },
+      "signature": {
+        "r": "0xa867cfa34782100ac54cc51e65e8ad04b52e22857b921fd2ed4a829a30401b61",
+        "s": "0x2ac273d3df28efae7b13c75b8a6cabc553e846c84b5699cf592fe1208c0e4bb9",
+        "v": 27
+      }
+    },
+    {
+      "name": "cancel.vault",
+      "kind": "l1",
+      "isTestnet": true,
+      "vaultAddress": "0xdfc24b077bc1425ad1dea75bcb6f8158e10df303",
+      "expiresAfter": null,
+      "action": {
+        "type": "multiSig",
+        "signatureChainId": "0x66eee",
+        "signatures": [
+          {
+            "r": "0x290ad104f059b74234d1e170351eabc4356a00d27b024d98776d126a101905ec",
+            "s": "0x503b974e60d843afd7afa4b8b47df5c23d450ccfa661eb95a38aa3a0b4399749",
+            "v": 27
+          },
+          {
+            "r": "0x5f828d266f3ee7be864762102a840dd27eea7159eeb6bfcdab4137cd262f17d4",
+            "s": "0x21e4136425cf6cd5a5f86bcf26145119d77dbcaeeea4d4dddabe7dac7a451117",
+            "v": 28
+          }
+        ],
+        "payload": {
+          "multiSigUser": "0xa8d106881abe9a0b6ffd367788d6af91439d37f6",
+          "outerSigner": "0x14791697260e4c9a71f18484c9f997b308e59325",
+          "action": {
+            "type": "cancel",
+            "cancels": [
+              {
+                "a": 0,
+                "o": 9
+              }
+            ]
+          }
+        }
+      },
+      "signature": {
+        "r": "0x4e4af2f2cbc9f93a43560945a6aa1e44505d89b964cffeac1b07fa09cfeb4c95",
+        "s": "0x221a5ad4e2be31210dd1e5f9e0e1e6776a072bd770a876c62549c1e491ce70a3",
+        "v": 28
+      }
+    },
+    {
+      "name": "cancel.expiring",
+      "kind": "l1",
+      "isTestnet": false,
+      "vaultAddress": null,
+      "expiresAfter": 1790412165001,
+      "action": {
+        "type": "multiSig",
+        "signatureChainId": "0xa4b1",
+        "signatures": [
+          {
+            "r": "0xd0e3d0e9ce8c152e2d2c077f2c7156dab24f9558ec74ea289abdf1dd6d3ae8",
+            "s": "0x2b3c0952742bdfcbda723e035a940ec9072c8d7598892b396ebb7d1e58e871e4",
+            "v": 28
+          },
+          {
+            "r": "0x52f94ec5bc2685b1d5f2219f8eab98da130af4a61f93a65ef42fbf5380fc543",
+            "s": "0xf0bf75b51d46742902842876fde219361c898498d45ced95eabd3875e4e9438",
+            "v": 28
+          }
+        ],
+        "payload": {
+          "multiSigUser": "0xa8d106881abe9a0b6ffd367788d6af91439d37f6",
+          "outerSigner": "0x14791697260e4c9a71f18484c9f997b308e59325",
+          "action": {
+            "type": "cancel",
+            "cancels": [
+              {
+                "a": 0,
+                "o": 10
+              }
+            ]
+          }
+        }
+      },
+      "signature": {
+        "r": "0xd3e435c87b36405983a8a5b4443e84fde65aee35a1cf78562a4f26d19edf9052",
+        "s": "0x4cc37499f547d47dbf5cfb7294c82ab68372f5eebf27e2e394e74c568bc4f8d3",
+        "v": 28
+      }
+    },
+    {
+      "name": "cancel.expiring",
+      "kind": "l1",
+      "isTestnet": true,
+      "vaultAddress": null,
+      "expiresAfter": 1790412165001,
+      "action": {
+        "type": "multiSig",
+        "signatureChainId": "0x66eee",
+        "signatures": [
+          {
+            "r": "0xac965aad40526f67196938cea1d918995a36ff8f642d4e7c843db2d0133b0efc",
+            "s": "0x3958d2bff26a55099ce9781b63ad2a1c91457c126654ae09246bef02ef139969",
+            "v": 28
+          },
+          {
+            "r": "0x349d0a2f9e6ec94b2abc75148e75d7a50a4d9e91b0d2756254691e0e39106ad4",
+            "s": "0x413540a72395a597551c7999aa91145d6755ac2bc094963589e35f99e731e89e",
+            "v": 28
+          }
+        ],
+        "payload": {
+          "multiSigUser": "0xa8d106881abe9a0b6ffd367788d6af91439d37f6",
+          "outerSigner": "0x14791697260e4c9a71f18484c9f997b308e59325",
+          "action": {
+            "type": "cancel",
+            "cancels": [
+              {
+                "a": 0,
+                "o": 10
+              }
+            ]
+          }
+        }
+      },
+      "signature": {
+        "r": "0xfcfd25361edf910807037bb2a1aa587f3234c7e3f51deb6ba2b7494b70bbd2d4",
+        "s": "0x18efb8c9cab2bc1d12472d8dcab87cf107ee1ebf8055710ffdd0d556c68ba823",
+        "v": 27
+      }
+    },
+    {
+      "name": "cancel.vaultExpiring",
+      "kind": "l1",
+      "isTestnet": false,
+      "vaultAddress": "0xdfc24b077bc1425ad1dea75bcb6f8158e10df303",
+      "expiresAfter": 1790412165001,
+      "action": {
+        "type": "multiSig",
+        "signatureChainId": "0xa4b1",
+        "signatures": [
+          {
+            "r": "0x6612ff9935b73b947527bafd6ad3b4af2dceca8d25b8d7d81ef74e21a418c741",
+            "s": "0x577a31f915bade5a5fa47a38103a721824c4995f0e7c7b137062b0e675ea20fd",
+            "v": 28
+          },
+          {
+            "r": "0x37adf33aebd089d6a2455ddec45a1ef2aa88a9be68cdbeef8bc7f88e451a1ada",
+            "s": "0x15617c338b29563b1c4c79b651da851dbcc3ba76d2d2cabbaf1d639ca1b93fea",
+            "v": 27
+          }
+        ],
+        "payload": {
+          "multiSigUser": "0xa8d106881abe9a0b6ffd367788d6af91439d37f6",
+          "outerSigner": "0x14791697260e4c9a71f18484c9f997b308e59325",
+          "action": {
+            "type": "cancel",
+            "cancels": [
+              {
+                "a": 0,
+                "o": 11
+              }
+            ]
+          }
+        }
+      },
+      "signature": {
+        "r": "0xae7fcd9aeded42e6b95c9653754d003d3fa75a12ebb921b71d72376717d8c141",
+        "s": "0x6f609352ff62d9c95eca75c8966b157f9b95821789cacc7ff912e468100e2f6e",
+        "v": 27
+      }
+    },
+    {
+      "name": "cancel.vaultExpiring",
+      "kind": "l1",
+      "isTestnet": true,
+      "vaultAddress": "0xdfc24b077bc1425ad1dea75bcb6f8158e10df303",
+      "expiresAfter": 1790412165001,
+      "action": {
+        "type": "multiSig",
+        "signatureChainId": "0x66eee",
+        "signatures": [
+          {
+            "r": "0x728ef825ccfd9b915057e34b96ef41fdc99578a735c642bf6619a8683191e5d1",
+            "s": "0x269413cf0c19bf15ea465d1b2ee997b91156922ed53131fb82bcf7d7800918f9",
+            "v": 27
+          },
+          {
+            "r": "0x7c2f84aa093a9081a06bd8e319494b0f1440cc4735dd663eee09d2d5cc6f1c68",
+            "s": "0x7dd546d1402ebccd47795d0fb19b148d27991c5760abfea181a18edd9e6522b4",
+            "v": 28
+          }
+        ],
+        "payload": {
+          "multiSigUser": "0xa8d106881abe9a0b6ffd367788d6af91439d37f6",
+          "outerSigner": "0x14791697260e4c9a71f18484c9f997b308e59325",
+          "action": {
+            "type": "cancel",
+            "cancels": [
+              {
+                "a": 0,
+                "o": 11
+              }
+            ]
+          }
+        }
+      },
+      "signature": {
+        "r": "0x971711d549d16291d1ee6f186df319d0149a9fd7b800131d9e26c15d41e61210",
+        "s": "0x247864611ad9d42a10f9ce82920381b6158c9363a7689e95242a48b5f331040b",
+        "v": 28
+      }
+    },
+    {
+      "name": "usdSend",
+      "kind": "userSigned",
+      "isTestnet": false,
+      "vaultAddress": null,
+      "expiresAfter": null,
+      "action": {
+        "type": "multiSig",
+        "signatureChainId": "0xa4b1",
+        "signatures": [
+          {
+            "r": "0x344a98972cf7c29f5a70dca20c40a9a535f3d7c5512fa35bef040e8d8d49827b",
+            "s": "0x615c5befe4339fb233ae0504e6623f06ebca124bd0880592409fd2e5544cd6f1",
+            "v": 28
+          },
+          {
+            "r": "0xcc36ff7fad229e4db5bbfdfef91bf97ca1d6cef503f0b3750649dc67b0f27594",
+            "s": "0x34b4f6e647222a487a97d015cf61786d272a67bc72bbb85166fedf93b68deb47",
+            "v": 27
+          }
+        ],
+        "payload": {
+          "multiSigUser": "0xa8d106881abe9a0b6ffd367788d6af91439d37f6",
+          "outerSigner": "0x14791697260e4c9a71f18484c9f997b308e59325",
+          "action": {
+            "type": "usdSend",
+            "signatureChainId": "0xa4b1",
+            "hyperliquidChain": "Mainnet",
+            "destination": "0x0d1d9635d0640821d15e323ac8adadfa9c111414",
+            "amount": "12.5",
+            "time": 1790412105001
+          }
+        }
+      },
+      "signature": {
+        "r": "0xf8444fa6b6eea18f16d95ed4a816c609dfa9a5b01fc91043612f956ba21af981",
+        "s": "0x2f46b7ac86af56d3ddde2d02a5ee1d5a16fc53d4b7f6a0fb1945f3186b26d1ea",
+        "v": 27
+      }
+    },
+    {
+      "name": "usdSend",
+      "kind": "userSigned",
+      "isTestnet": true,
+      "vaultAddress": null,
+      "expiresAfter": null,
+      "action": {
+        "type": "multiSig",
+        "signatureChainId": "0x66eee",
+        "signatures": [
+          {
+            "r": "0x174e434b371c4af9d795a451e8d8831721737da9512f177948fa0634ccfbdd89",
+            "s": "0x5ddf734339ac612c65cf509b8ca0d4df05ef39158883d525beff1da5d281948b",
+            "v": 27
+          },
+          {
+            "r": "0xba51e69001b4003afa62183177f622f67b6b3d674cc7a1f07d46573f834d8570",
+            "s": "0x150047dbb52317bcbe3af6d85ef492d6a9a5a7b359007c0c7a32b4065e68405a",
+            "v": 27
+          }
+        ],
+        "payload": {
+          "multiSigUser": "0xa8d106881abe9a0b6ffd367788d6af91439d37f6",
+          "outerSigner": "0x14791697260e4c9a71f18484c9f997b308e59325",
+          "action": {
+            "type": "usdSend",
+            "signatureChainId": "0x66eee",
+            "hyperliquidChain": "Testnet",
+            "destination": "0x0d1d9635d0640821d15e323ac8adadfa9c111414",
+            "amount": "12.5",
+            "time": 1790412105001
+          }
+        }
+      },
+      "signature": {
+        "r": "0x37e6760a22611542fa0179b85c980cbf48b939ab727fc80c7cb19a4482e5bde5",
+        "s": "0x6b9e5b73160164bac206387eb8a7c786ca918502038fd5181cbff287b694c299",
+        "v": 27
+      }
+    },
+    {
+      "name": "withdraw3",
+      "kind": "userSigned",
+      "isTestnet": false,
+      "vaultAddress": null,
+      "expiresAfter": null,
+      "action": {
+        "type": "multiSig",
+        "signatureChainId": "0xa4b1",
+        "signatures": [
+          {
+            "r": "0xae8e65513aa1063e474eb0a1488a9c3a9b929fb89e5850e92cffadb4ac6bb45f",
+            "s": "0x45fee199e30d90a3e368e6d2cc98713f2ec11a34698c2ce916bf3ee731e8cd5a",
+            "v": 28
+          },
+          {
+            "r": "0x9c402dab288250d8370b934488e00b1f0a2e7929f4331914c02f697c6e85fc5b",
+            "s": "0x7224a197d76b73a79b68c9826ef658de10e2690a50ed71da80d158b6899abbb",
+            "v": 27
+          }
+        ],
+        "payload": {
+          "multiSigUser": "0xa8d106881abe9a0b6ffd367788d6af91439d37f6",
+          "outerSigner": "0x14791697260e4c9a71f18484c9f997b308e59325",
+          "action": {
+            "type": "withdraw3",
+            "signatureChainId": "0xa4b1",
+            "hyperliquidChain": "Mainnet",
+            "destination": "0x0d1d9635d0640821d15e323ac8adadfa9c111414",
+            "amount": "12.5",
+            "time": 1790412105001
+          }
+        }
+      },
+      "signature": {
+        "r": "0x535030276e9056cea561517d8bee2cb61352781b5daa7f42898da55a6ceef3b5",
+        "s": "0x37fded909db23de181ce7e2619f135afce9dfe85dec2537600ffcd82ddd1e170",
+        "v": 28
+      }
+    },
+    {
+      "name": "withdraw3",
+      "kind": "userSigned",
+      "isTestnet": true,
+      "vaultAddress": null,
+      "expiresAfter": null,
+      "action": {
+        "type": "multiSig",
+        "signatureChainId": "0x66eee",
+        "signatures": [
+          {
+            "r": "0x8ea03feae7d5f2d71b60a1ac3b1118242259f57d9f4a6cb2cc6f4242f759e33",
+            "s": "0x2e431f2d1bb1d46b990fc8573c04244006dfb1a45ac3c0743789e2bb55260cba",
+            "v": 27
+          },
+          {
+            "r": "0x883e9d221c23ceb1cdf8f945d2c9272ea3ffa906ddad0f7169d1acc6a1906c28",
+            "s": "0x71f4b264eea24ab45c089f2ff13c9ef93943c8ff55701193a24dd8389512a8ea",
+            "v": 28
+          }
+        ],
+        "payload": {
+          "multiSigUser": "0xa8d106881abe9a0b6ffd367788d6af91439d37f6",
+          "outerSigner": "0x14791697260e4c9a71f18484c9f997b308e59325",
+          "action": {
+            "type": "withdraw3",
+            "signatureChainId": "0x66eee",
+            "hyperliquidChain": "Testnet",
+            "destination": "0x0d1d9635d0640821d15e323ac8adadfa9c111414",
+            "amount": "12.5",
+            "time": 1790412105001
+          }
+        }
+      },
+      "signature": {
+        "r": "0xca008e771650b6530a825a622716037a5a51a51541201318635b2789d9f5ddd0",
+        "s": "0x5a057d42462679e2e5ee319162fc8bcf0aaaf8f6e5227ede3929f8d9cf9360c3",
+        "v": 27
+      }
+    },
+    {
+      "name": "convertToMultiSigUser.single",
+      "kind": "userSigned",
+      "isTestnet": false,
+      "vaultAddress": null,
+      "expiresAfter": null,
+      "action": {
+        "type": "multiSig",
+        "signatureChainId": "0xa4b1",
+        "signatures": [
+          {
+            "r": "0x191fc50b22fe4eadc8a29ccdaad2f25e517da07f63f14144edd781199a7aa607",
+            "s": "0x48b5cc391f989586dff10c928a56fc6579b99154738013687f525936fb5c0344",
+            "v": 28
+          },
+          {
+            "r": "0x3f4d630842df0e8d36813505dc07a85f22a7fd4aefbb70f0df42b83b02836aa0",
+            "s": "0x281c5057c353c09e15ef971d0c9e7225ac9fb4383a314f9fa58815ba8c29cef5",
+            "v": 28
+          }
+        ],
+        "payload": {
+          "multiSigUser": "0xa8d106881abe9a0b6ffd367788d6af91439d37f6",
+          "outerSigner": "0x14791697260e4c9a71f18484c9f997b308e59325",
+          "action": {
+            "type": "convertToMultiSigUser",
+            "signatureChainId": "0xa4b1",
+            "hyperliquidChain": "Mainnet",
+            "signers": "null",
+            "nonce": 1790412105001
+          }
+        }
+      },
+      "signature": {
+        "r": "0x6ed25442b96f72866ad55f8941690649f1b8f8b44e79e54da655dc23e5eb5eec",
+        "s": "0x87cd4de191b46d9a93d05d6ea2d46ef7e86d4d13a79640eabcb500b047b40f8",
+        "v": 27
+      }
+    },
+    {
+      "name": "convertToMultiSigUser.single",
+      "kind": "userSigned",
+      "isTestnet": true,
+      "vaultAddress": null,
+      "expiresAfter": null,
+      "action": {
+        "type": "multiSig",
+        "signatureChainId": "0x66eee",
+        "signatures": [
+          {
+            "r": "0xb094f2cc306df9b88cec8a30510446977529ebadc1e015ddd8fd623feec4d368",
+            "s": "0x60d7a7fe06b098203d2d93e860166e1cc835866a5d94d83cd7f1cc59e0eba6c0",
+            "v": 28
+          },
+          {
+            "r": "0xac9f63f7540fbb09e3873efe9689207cf283e4e418cf295b801485a0c0cda7f4",
+            "s": "0x7c134690f703619755452fc7ad17855110bb9155a8d9795486db6c59bfd31fe2",
+            "v": 28
+          }
+        ],
+        "payload": {
+          "multiSigUser": "0xa8d106881abe9a0b6ffd367788d6af91439d37f6",
+          "outerSigner": "0x14791697260e4c9a71f18484c9f997b308e59325",
+          "action": {
+            "type": "convertToMultiSigUser",
+            "signatureChainId": "0x66eee",
+            "hyperliquidChain": "Testnet",
+            "signers": "null",
+            "nonce": 1790412105001
+          }
+        }
+      },
+      "signature": {
+        "r": "0x3b34c092eabb355f8893285f6b2a23a33d88d14265bffe87ee5f018fb1e4e08f",
+        "s": "0x1dcce494d032b45fe0879ae14094f376ec901e7ec08ca9910a7e6d90f8b9b799",
+        "v": 27
+      }
+    }
+  ]
+}

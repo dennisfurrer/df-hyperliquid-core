@@ -5,6 +5,7 @@ use std::borrow::Cow;
 
 use serde::ser::{Serialize, SerializeMap, SerializeSeq, Serializer};
 
+use crate::utils::hex;
 use crate::utils::json::Json;
 
 /// A msgpack value, the parts of the format an action uses. No floats.
@@ -25,6 +26,9 @@ pub enum Value {
     Array(Vec<Value>),
     /// A map, keys in insertion order.
     Map(Map),
+    /// Bytes, msgpack's `bin`; `0x` and hex in JSON. The venue hashes the data of a
+    /// `sendToEvmWithData` so inside a multi-sig.
+    Bytes(Vec<u8>),
 }
 
 impl Value {
@@ -41,7 +45,7 @@ impl Value {
     }
 
     /// The same tree as JSON, keys in the same order: what is posted is what
-    /// was hashed.
+    /// was hashed, [`Value::Bytes`] as hex.
     #[must_use]
     pub fn to_json(&self) -> Json {
         match self {
@@ -52,6 +56,7 @@ impl Value {
             Value::Str(text) => Json::String(text.to_string()),
             Value::Array(items) => Json::Array(items.iter().map(Value::to_json).collect()),
             Value::Map(map) => map.to_json(),
+            Value::Bytes(bytes) => Json::String(hex::encode_prefixed(bytes)),
         }
     }
 }
@@ -204,6 +209,7 @@ pub fn write(value: &Value, out: &mut Vec<u8>) {
             }
         }
         Value::Map(map) => write_map(map, out),
+        Value::Bytes(bytes) => write_bytes(bytes, out),
     }
 }
 
@@ -239,6 +245,20 @@ fn write_str(text: &str, out: &mut Vec<u8>) {
         out.extend_from_slice(&len.to_be_bytes());
     } else {
         out.push(0xdb);
+        out.extend_from_slice(&(bytes.len() as u32).to_be_bytes());
+    }
+    out.extend_from_slice(bytes);
+}
+
+fn write_bytes(bytes: &[u8], out: &mut Vec<u8>) {
+    if let Ok(len) = u8::try_from(bytes.len()) {
+        out.push(0xc4);
+        out.push(len);
+    } else if let Ok(len) = u16::try_from(bytes.len()) {
+        out.push(0xc5);
+        out.extend_from_slice(&len.to_be_bytes());
+    } else {
+        out.push(0xc6);
         out.extend_from_slice(&(bytes.len() as u32).to_be_bytes());
     }
     out.extend_from_slice(bytes);
@@ -298,6 +318,10 @@ impl Serialize for Value {
                 sequence.end()
             }
             Value::Map(map) => map.serialize(serializer),
+            Value::Bytes(bytes) if serializer.is_human_readable() => {
+                serializer.serialize_str(&hex::encode_prefixed(bytes))
+            }
+            Value::Bytes(bytes) => serializer.serialize_bytes(bytes),
         }
     }
 }

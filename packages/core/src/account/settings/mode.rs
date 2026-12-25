@@ -6,7 +6,7 @@ use std::fmt;
 
 use serde::{Deserialize, Deserializer, de};
 
-use crate::client::{ApiError, Transport, info, user_request};
+use crate::client::{ApiError, Network, Transport, info, user_request};
 use crate::utils::Address;
 use crate::utils::sign::{Field, L1Action, Map, NonceKey, UserAction, UserSigned};
 
@@ -189,6 +189,15 @@ impl UserAction for UserSetAbstraction {
         UserSigned::new("userSetAbstraction", "HyperliquidTransaction:UserSetAbstraction", NonceKey::Nonce, self.nonce)
             .field("user", Field::Address(self.user))
             .field("abstraction", Field::String(self.mode.wire()))
+    }
+
+    /// Inside a multi-sig the mode goes as its one letter, which is how the venue writes it back
+    /// (testnet, 2026-12-24); each signer still signs the word.
+    fn multi_sig_action(&self, network: Network) -> Map {
+        UserSigned::new("userSetAbstraction", "HyperliquidTransaction:UserSetAbstraction", NonceKey::Nonce, self.nonce)
+            .field("user", Field::Address(self.user))
+            .field("abstraction", Field::String(self.mode.code()))
+            .action(network)
     }
 }
 

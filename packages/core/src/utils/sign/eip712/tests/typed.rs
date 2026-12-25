@@ -116,3 +116,23 @@ fn what_does_not_read_is_refused() {
     let selfish = r#"{"types":{"EIP712Domain":[],"T":[{"name":"t","type":"T"}]},"primaryType":"T","domain":{},"message":{"t":{"t":{"t":{}}}}}"#;
     assert!(digest(selfish).is_err(), "a type that names itself never ends");
 }
+
+/// What a confirm shows is what is hashed: a key the type leaves out is in neither, at any level.
+#[test]
+fn a_key_its_type_does_not_list_is_not_shown() {
+    let with = |extra: &str| {
+        format!(
+            r#"{{"types":{{"EIP712Domain":[],"P":[{{"name":"order","type":"O"}},{{"name":"notes","type":"string[]"}}],"O":[{{"name":"to","type":"string"}},{{"name":"amount","type":"uint8"}}]}},"primaryType":"P","domain":{{}},"message":{{"order":{{{extra}"amount":5,"to":"you"}},"notes":["a, b","c"]}}}}"#
+        )
+    };
+    let (plain, padded) = (read(&with("")).unwrap(), read(&with(r#""memo":"a refund","#)).unwrap());
+    assert_eq!(plain, padded, "the same digest, so the same text");
+    assert_eq!(
+        plain.message,
+        [
+            ("order".to_owned(), r#"{"to":"you","amount":5}"#.to_owned()),
+            ("notes".to_owned(), r#"["a, b", "c"]"#.to_owned()),
+        ],
+        "in the type's order, and a list's texts apart"
+    );
+}

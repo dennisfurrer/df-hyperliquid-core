@@ -10,7 +10,7 @@ use secp256k1::ecdsa::{RecoverableSignature, RecoveryId};
 use secp256k1::{Message, Secp256k1, SecretKey, SignOnly, VerifyOnly};
 use zeroize::Zeroizing;
 
-use crate::account::keys::curve::{ORDER, address_of_coordinates, read, sign_with_k256, signature_of};
+use crate::account::keys::curve::{address_of_coordinates, read, signature_of};
 use crate::account::keys::signer::{SignError, Signature};
 use crate::utils::address::Address;
 
@@ -34,14 +34,8 @@ impl Key {
         Ok(Key { context, secret })
     }
 
-    /// RFC 6979, low-s. RFC 6979 reduces the digest modulo the group order n before it derives the
-    /// nonce; k256 does, libsecp256k1 does not. The two differ only for a digest at or above n,
-    /// which a keccak digest is about once in 2^128, and such a digest is signed by k256 here so
-    /// that both backends give the same bytes for every digest.
-    pub(crate) fn sign(&self, key: &SigningKey, digest: &[u8; 32]) -> Result<Signature, SignError> {
-        if digest >= &ORDER {
-            return Ok(sign_with_k256(key, digest));
-        }
+    /// RFC 6979, low-s: the bytes k256 gives for the same key and digest.
+    pub(crate) fn sign(&self, _: &SigningKey, digest: &[u8; 32]) -> Result<Signature, SignError> {
         let signed = self.context.sign_ecdsa_recoverable(Message::from_digest(*digest), &self.secret);
         let (recovery_id, compact) = signed.serialize_compact();
         let recovery_id = u8::try_from(i32::from(recovery_id)).map_err(|_| SignError::Sign)?;

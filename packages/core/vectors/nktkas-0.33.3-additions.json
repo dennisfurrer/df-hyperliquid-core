@@ -1,0 +1,1518 @@
+{
+  "source": "Made by @nktkas/hyperliquid 0.33.3 offline, with the key below: its own action functions through a recording transport, and signL1Action over the docs' shapes for what it has no function for (order.subBuilders, gossipPriorityBid.slot2, validatorL1Vote, setFeeTrialsDisabled, setFundingPremiumFormulas, setExternalPerpPxBounds). multiSig: signMultiSigUserSigned with the key below as outer signer and 32 bytes of 0x07 as the second. The venue's Python SDK 0.24.0 makes the same l1 and userSigned signatures.",
+  "key": "0x0123456789012345678901234567890123456789012345678901234567890123",
+  "nonce": 1790412105001,
+  "multiSigUser": "0xdfc24b077bc1425ad1dea75bcb6f8158e10df303",
+  "l1": [
+    {
+      "name": "order.priorityAlo",
+      "isTestnet": false,
+      "action": {
+        "type": "order",
+        "orders": [
+          {
+            "a": 0,
+            "b": true,
+            "p": "80000",
+            "s": "0.001",
+            "r": false,
+            "t": {
+              "limit": {
+                "tif": "Alo"
+              }
+            }
+          },
+          {
+            "a": 110001,
+            "b": true,
+            "p": "80000",
+            "s": "0.001",
+            "r": false,
+            "t": {
+              "limit": {
+                "tif": "Alo"
+              }
+            }
+          }
+        ],
+        "grouping": {
+          "p": 1
+        }
+      },
+      "signature": {
+        "r": "0xf3a4afcddb267595ae4a77df04a802cc96b7cd6571984a5e81bf05d87a1bb1dc",
+        "s": "0x30454dcc00bc82b7220223cb3590139290f37d29f46c9f1bdb1088f9b7f0e90f",
+        "v": 28
+      },
+      "actionHash": "0xe045aee0dfb5fa29e0154e569c9c3b72c32b5b2624b4b95e9cd0cce2da91bec6"
+    },
+    {
+      "name": "order.priorityIoc",
+      "isTestnet": false,
+      "action": {
+        "type": "order",
+        "orders": [
+          {
+            "a": 0,
+            "b": true,
+            "p": "80000",
+            "s": "0.001",
+            "r": false,
+            "t": {
+              "limit": {
+                "tif": "Ioc"
+              }
+            }
+          }
+        ],
+        "grouping": {
+          "p": 80000
+        },
+        "builder": {
+          "b": "0x3c44cdddb6a900fa2b585dd299e03d12fa4293bc",
+          "f": 10
+        }
+      },
+      "signature": {
+        "r": "0xe79fe9bc085643d7889e0b35055a41da0f616dd4b3aa598840c10291511c3d63",
+        "s": "0x5498ab6b900a747889b61e291720df74fe4e7715adfd4ca009b1b15d25b42572",
+        "v": 28
+      },
+      "actionHash": "0x20969ff0854a2b9f20bf6585151e55a3615a6a921ddd5785d80a6c1ab83dc404"
+    },
+    {
+      "name": "cancel.fast",
+      "isTestnet": false,
+      "action": {
+        "type": "cancel",
+        "cancels": [
+          {
+            "a": 0,
+            "o": 91490942
+          }
+        ],
+        "f": true
+      },
+      "signature": {
+        "r": "0x451ffb9c924c89d7760e8eaea031083c911c2ae930ea3314ba34539622754e7b",
+        "s": "0x3e3f54460277543e8beb034f527293099f64cfb809d94d057ce2650116cbf1dd",
+        "v": 27
+      },
+      "actionHash": "0x52486032177c9b5afb13dd565fb1e99ba73c663770ccacd47852846eea922209"
+    },
+    {
+      "name": "cancelByCloid.fast",
+      "isTestnet": false,
+      "action": {
+        "type": "cancelByCloid",
+        "cancels": [
+          {
+            "asset": 0,
+            "cloid": "0x00000000000000000000000000000001"
+          }
+        ],
+        "f": true
+      },
+      "signature": {
+        "r": "0x365b6da50f9b5f2c9ce77537286e19efc3ce00177bf01ba5de6518f966ca1d7a",
+        "s": "0x7af8bbf0c4df9078c771611a9d1be0ab0f2ae60e181a02a9ace8ec01af7c4032",
+        "v": 28
+      },
+      "actionHash": "0xf408d91929907427ee838ec6b456b13905de53baacc013335606438552a7ecf3"
+    },
+    {
+      "name": "twapOrder.startAbove",
+      "isTestnet": false,
+      "action": {
+        "type": "twapOrder",
+        "twap": {
+          "a": 0,
+          "b": true,
+          "s": "0.01",
+          "r": false,
+          "m": 30,
+          "t": false
+        },
+        "details": {
+          "t": {
+            "p": "90000",
+            "a": true
+          },
+          "s": null
+        }
+      },
+      "signature": {
+        "r": "0xa0f0fa1e59249896157640d24701d69a0d9fe2a09431cdb30fb55a13090aa8e5",
+        "s": "0x3d6afba119ee52d27b03e0cca9f224328cfa432a48b3b0cebaab14a276fb3e01",
+        "v": 27
+      },
+      "actionHash": "0x8644cfdbbdff58d724fcdf0ebbb45d5557bbac5c030e6b63ded4a874c9c07697"
+    },
+    {
+      "name": "twapOrder.startBelowWorst",
+      "isTestnet": false,
+      "action": {
+        "type": "twapOrder",
+        "twap": {
+          "a": 0,
+          "b": true,
+          "s": "0.01",
+          "r": false,
+          "m": 30,
+          "t": false
+        },
+        "details": {
+          "t": {
+            "p": "80000.5",
+            "a": false
+          },
+          "s": "95000"
+        }
+      },
+      "signature": {
+        "r": "0x29fbc480c0e344a8c5a352bedabb7ca37b85692c4e77865e8d1c8b1378a42a51",
+        "s": "0x6e7a6024ac154f457bbd21c467c729de959fb07cb14cb6b39ae0562ca176cf9f",
+        "v": 28
+      },
+      "actionHash": "0x8aea577a83b397805cb03d730333d5a1de8328e9d826b5595bd28cec05a4fe44"
+    },
+    {
+      "name": "twapOrder.worst",
+      "isTestnet": false,
+      "action": {
+        "type": "twapOrder",
+        "twap": {
+          "a": 0,
+          "b": true,
+          "s": "0.01",
+          "r": false,
+          "m": 30,
+          "t": false
+        },
+        "details": {
+          "t": null,
+          "s": "95000"
+        }
+      },
+      "signature": {
+        "r": "0xa058eed9636361eab6c8a0866a4b30a38b739a48a80a0c53831a1b026c9bd2bb",
+        "s": "0x6d5562ab16b9cc53940af212b76f93129d597565e299dc9961bce8f79027f6c4",
+        "v": 28
+      },
+      "actionHash": "0x5c1166bee37e2bc8717c0682a6f22edfe9e84efba2746cc3d98a4c45190b9dc5"
+    },
+    {
+      "name": "topUpIsolatedOnlyMargin",
+      "isTestnet": false,
+      "action": {
+        "type": "topUpIsolatedOnlyMargin",
+        "asset": 110001,
+        "leverage": "2.5"
+      },
+      "signature": {
+        "r": "0x0998354a2ea76e0ce8b86538cdaba5efd6619bbc5dcd4f5ecf5531c5fb5771e8",
+        "s": "0x7ceaacedfb249c0ef7c73d842d33fa9eb0dd0b7e5142ce454e487ea3bff873ad",
+        "v": 27
+      },
+      "actionHash": "0x414801b5100fe065c948e0bfd6c3010ca0fc7a60d5171f387496e549c8c1eeee"
+    },
+    {
+      "name": "subAccountModify",
+      "isTestnet": false,
+      "action": {
+        "type": "subAccountModify",
+        "subAccountUser": "0x0d1d9635d0640821d15e323ac8adadfa9c111414",
+        "name": "desk two"
+      },
+      "signature": {
+        "r": "0x2a5d223626b7f7e5009df84b99b1ba8ee537213786eeb7e34ec90c1eaadb107e",
+        "s": "0x53c05fcf25bcd62cb1346eb83166edfae2c41e4bc09d01b59b308fa1849f8d1c",
+        "v": 28
+      },
+      "actionHash": "0xb408bbeb59fa23626d0cd662af680ca64c82eac5deb98b1cb13cad54fb14d94b"
+    },
+    {
+      "name": "setDisplayName",
+      "isTestnet": false,
+      "action": {
+        "type": "setDisplayName",
+        "displayName": "dfu"
+      },
+      "signature": {
+        "r": "0x77c9a6c19725d41b44414fee40f107cb330ce48ee3f11835f96f43d85e89da56",
+        "s": "0x0da471b6a2a661c363dcbbbb34fbc0f67a409cc86824f112ef3b0b57cc478893",
+        "v": 28
+      },
+      "actionHash": "0x6d3ae25e7cf08fdc6971c4f7c88b3435a1302cb12a6c975faf40332754b8b88f"
+    },
+    {
+      "name": "setDisplayName.removed",
+      "isTestnet": false,
+      "action": {
+        "type": "setDisplayName",
+        "displayName": ""
+      },
+      "signature": {
+        "r": "0x5ee76b9087b3d87784d8e23691831da8c5377de4fc9a60a3e421ac7cd75d2005",
+        "s": "0x6625f0e2f4aeaf28922247dbd7ce0bbcabd9c4fb05ba34d4237729ce56bea453",
+        "v": 27
+      },
+      "actionHash": "0x2e398f53c58d9b0ea30c044f77d8dd5dc27d29cbee30b6dcec86e860b8264180"
+    },
+    {
+      "name": "registerReferrer",
+      "isTestnet": false,
+      "action": {
+        "type": "registerReferrer",
+        "code": "DFU"
+      },
+      "signature": {
+        "r": "0xc5800048651d7bb0a31ff13871400efb32b2dd1cb422f630bd8e7d316eeb58a8",
+        "s": "0x59e1c98362f963cd3322fc0e8a71d964e932030195cf00b7c907d9529386400b",
+        "v": 28
+      },
+      "actionHash": "0x294f8dac9ca13d480ca57e93e3fd001590289ef637246993138bac2d6235361a"
+    },
+    {
+      "name": "spotUser.keepDust",
+      "isTestnet": false,
+      "action": {
+        "type": "spotUser",
+        "toggleSpotDusting": {
+          "optOut": true
+        }
+      },
+      "signature": {
+        "r": "0xf87e49546200fd34cee1443be2ceab052f534fe833e2e2846b282f83d6e3278a",
+        "s": "0x47a561234ba168fa0eb12943945738f012f4cd6fa95656f4e190f58a6a8a94e9",
+        "v": 28
+      },
+      "actionHash": "0x4dcaab3ccc351fabfc76cd548778ebf0687b55f32cb6333e95f97564c2c1d3e9"
+    },
+    {
+      "name": "spotUser.sellDust",
+      "isTestnet": false,
+      "action": {
+        "type": "spotUser",
+        "toggleSpotDusting": {
+          "optOut": false
+        }
+      },
+      "signature": {
+        "r": "0x7f756642a65a9593c0a9b98c71e88af855f7de57ec11245e435c8277f0182da2",
+        "s": "0x1fdc17f4ede908e3e0727f421d3923ab795a2238665a6d9b063da0654f362857",
+        "v": 27
+      },
+      "actionHash": "0x190a863915de004bd30a7d413c7f20d1c7b3e002692c45298eafc0bccd57347f"
+    },
+    {
+      "name": "evmUserModify.big",
+      "isTestnet": false,
+      "action": {
+        "type": "evmUserModify",
+        "usingBigBlocks": true
+      },
+      "signature": {
+        "r": "0x6c7d2687f718680a1bbc1627c6df06173d9b093d6c5e1b4225bd561a1fd585c0",
+        "s": "0x15ba25184a830529b95eae57a93a2d28c5656952658887b6ea41c933328f504c",
+        "v": 27
+      },
+      "actionHash": "0x23649001df49f35b42d89f29c0e69ca978a6b08d6d01e8a24a2a140695f2ed7b"
+    },
+    {
+      "name": "evmUserModify.small",
+      "isTestnet": false,
+      "action": {
+        "type": "evmUserModify",
+        "usingBigBlocks": false
+      },
+      "signature": {
+        "r": "0x2dce32293c346aa1318435b22f99399f84d3221e7cf745bc7b77288ff17e4d59",
+        "s": "0x766be92f46d1500f83c5ffaf5c2660f3fdc2d262ac1f39094fc7fd8120475655",
+        "v": 27
+      },
+      "actionHash": "0x0b900905ba9fddc2371338192550736054b8a9c79b7ae9e03d3176d867cf34dc"
+    },
+    {
+      "name": "gossipPriorityBid",
+      "isTestnet": false,
+      "action": {
+        "type": "gossipPriorityBid",
+        "slotId": 0,
+        "ip": "203.0.113.7",
+        "maxGas": 100000000
+      },
+      "signature": {
+        "r": "0x8a543fd7682569350432b783b0711d90c2f86ff2717ba3f001f01508ac2324db",
+        "s": "0x27cca9b4ce76447cfe1daafc8618b53054ed0f86647666ee0272dfafa6847706",
+        "v": 27
+      },
+      "actionHash": "0x5a376b3ae83be5270a15fba9b1263c65eef857c478cd1f372199b0f9b465fee8"
+    },
+    {
+      "name": "gossipPriorityBid.v6",
+      "isTestnet": false,
+      "action": {
+        "type": "gossipPriorityBid",
+        "slotId": 1,
+        "ip": "2001:db8::1",
+        "maxGas": 10000000
+      },
+      "signature": {
+        "r": "0x6d1cfb1de5586df20f7169ae36a3d65c2bd2ceb80e6113265ff0cfc4b2fd2840",
+        "s": "0x28175bb0e1e7a1f4964196719d837099603cc1c57159b95a417ad3e7760fb88d",
+        "v": 27
+      },
+      "actionHash": "0x7ce1b0308c63559609ab3941fdc90ebf25f821d7d2acf8ecc46d705d146ca429"
+    },
+    {
+      "name": "createVault",
+      "isTestnet": false,
+      "action": {
+        "type": "createVault",
+        "name": "Test vault",
+        "description": "A vault that tests things.",
+        "initialUsd": 100500000,
+        "nonce": 1790412105001
+      },
+      "signature": {
+        "r": "0x6cdc96394365020b1e8e503e9ab01dd6fb73c397d358a933b7a92eda8074910a",
+        "s": "0x2c0fbd32d11d8dde17c62a9a7bcf63197f590cc3371899243c72f0f8718e7ee4",
+        "v": 27
+      },
+      "actionHash": "0x756b15d681195c915eb74d3d474976f840732d58ef2e9e1b1630bc068c996e61"
+    },
+    {
+      "name": "vaultModify",
+      "isTestnet": false,
+      "action": {
+        "type": "vaultModify",
+        "vaultAddress": "0xdfc24b077bc1425ad1dea75bcb6f8158e10df303",
+        "allowDeposits": false,
+        "alwaysCloseOnWithdraw": true
+      },
+      "signature": {
+        "r": "0xa3f5a0ee63a9d9806defc45954877cebbcba645cbae0798234a8d6a82a430690",
+        "s": "0x038f073ce5471a996b38cc45085f05fbe77bd9b83cac7420eee911d4e2182a10",
+        "v": 28
+      },
+      "actionHash": "0xdc75f469837ff07fde5a326ca3d39a8ec6f1ea6c79e95275a1b8bad205a47acb"
+    },
+    {
+      "name": "vaultModify.one",
+      "isTestnet": false,
+      "action": {
+        "type": "vaultModify",
+        "vaultAddress": "0xdfc24b077bc1425ad1dea75bcb6f8158e10df303",
+        "allowDeposits": null,
+        "alwaysCloseOnWithdraw": false
+      },
+      "signature": {
+        "r": "0x3ad42e879ef536287e1d77598170275c919a4883b75061f71f0e679f1328aaea",
+        "s": "0x6990d7e1c1ac5f2c3810b28183047f032184c0e71386ab98507c017cbba0911b",
+        "v": 27
+      },
+      "actionHash": "0x68c3a8d697ca8db9cf7534667722696116e23e4277c153944d98c8ab81c7bf84"
+    },
+    {
+      "name": "vaultDistribute",
+      "isTestnet": false,
+      "action": {
+        "type": "vaultDistribute",
+        "vaultAddress": "0xdfc24b077bc1425ad1dea75bcb6f8158e10df303",
+        "usd": 12500000
+      },
+      "signature": {
+        "r": "0x26ea4e40fc100a32f86a9647d31e083166141d96aa645412835868275f00d90f",
+        "s": "0x4125964e9fcc786985e8773727a71db6bb03c127419b892316971ab08de391a2",
+        "v": 27
+      },
+      "actionHash": "0x6745f6d1496480e0309ff7120b0c3f11bd48923caa5b6246c31a5e1e84f04bf6"
+    },
+    {
+      "name": "vaultDistribute.close",
+      "isTestnet": false,
+      "action": {
+        "type": "vaultDistribute",
+        "vaultAddress": "0xdfc24b077bc1425ad1dea75bcb6f8158e10df303",
+        "usd": 0
+      },
+      "signature": {
+        "r": "0x913d7518f233df4baa7b9ecabac8f2f5cd5964b0d119b49ebb300f8e4e8b5d0f",
+        "s": "0x56eb2767bee4c31a07fe6f91e787bb8c49f123ef082d154b6c21db3181ddd291",
+        "v": 28
+      },
+      "actionHash": "0x6040be259b7abd4b0d91a082d410e5ce3d2aa0f5b0e018348d63a43e1d03fe3d"
+    },
+    {
+      "name": "order.subBuilders",
+      "isTestnet": false,
+      "action": {
+        "type": "order",
+        "orders": [
+          {
+            "a": 0,
+            "b": true,
+            "p": "80000",
+            "s": "0.001",
+            "r": false,
+            "t": {
+              "limit": {
+                "tif": "Gtc"
+              }
+            }
+          }
+        ],
+        "grouping": "na",
+        "builder": {
+          "b": "0x3c44cdddb6a900fa2b585dd299e03d12fa4293bc",
+          "f": 10,
+          "s": [
+            {
+              "b": "0x0d1d9635d0640821d15e323ac8adadfa9c111414",
+              "s": 50000
+            },
+            {
+              "b": "0xdfc24b077bc1425ad1dea75bcb6f8158e10df303",
+              "s": 1
+            }
+          ]
+        }
+      },
+      "signature": {
+        "r": "0xf8e062061f1427c916c426566e8cb880a7d6ca38bfdec5955fd00918290f3144",
+        "s": "0x47fa7d2344de0cadd6feeb96231b0688e568bd3c25acd841e55c594e2f4a96d0",
+        "v": 27
+      },
+      "actionHash": "0x3dfc72b1ddd904a7ac806594739b446d79fcf702ddac142b38bb08a3a33e9dfe"
+    },
+    {
+      "name": "gossipPriorityBid.slot2",
+      "isTestnet": false,
+      "action": {
+        "type": "gossipPriorityBid",
+        "slotId": 2,
+        "ip": "203.0.113.7",
+        "maxGas": 1036226810
+      },
+      "signature": {
+        "r": "0xdf43def484b0338a1caed235e216ce3bba76d0a09281456d98d0fd2edc35db8d",
+        "s": "0x4726e7a8a73def741b91322159b18b7a0d3dfdd4c079e69da0bd31f7f9473964",
+        "v": 28
+      },
+      "actionHash": "0xcd229bfab08126c13a2598044dbfa4f836cd803fee6bead7d2bae5058c800ef6"
+    },
+    {
+      "name": "validatorL1Vote",
+      "isTestnet": false,
+      "action": {
+        "type": "validatorL1Vote",
+        "D": "ATOM"
+      },
+      "signature": {
+        "r": "0xd3ccaf4221b69eccad93736daa7643f6e12020521e79088130839111730fccd9",
+        "s": "0x2059c560c8fcfd4f505dbdc1926c978bc9104240406d6d5859bfabd16fe0dfde",
+        "v": 27
+      },
+      "actionHash": "0x3336d3696f4c194c95cefb4ea1b1e9ecc4dec3f9fa65a955996b408d876c6339"
+    },
+    {
+      "name": "setFeeTrialsDisabled",
+      "isTestnet": false,
+      "action": {
+        "type": "perpDeploy",
+        "setFeeTrialsDisabled": {
+          "dex": "xyz",
+          "disabled": true
+        }
+      },
+      "signature": {
+        "r": "0x3a0171150d1dd2d9c3caafb09652bf808d1221c714d65bac01b775fbb3b50c28",
+        "s": "0x0f2d090d2faaad40b1ae5efb02da9e76da79d7dde2e4613a61f8336f40ce44d9",
+        "v": 27
+      },
+      "actionHash": "0x3ff2063d08e6374e88707c15043e57b188cbbe428a766a13b2779de1a73f578d"
+    },
+    {
+      "name": "setFundingPremiumFormulas",
+      "isTestnet": false,
+      "action": {
+        "type": "perpDeploy",
+        "setFundingPremiumFormulas": [
+          [
+            "xyz:BTC",
+            "s"
+          ],
+          [
+            "xyz:ETH",
+            "m"
+          ]
+        ]
+      },
+      "signature": {
+        "r": "0xe66da7369b8e4426c3080f155cab9f16bf3adc313111d6e8219d6432073815a5",
+        "s": "0x5cbe5f8b60969f8b75225819d6d9042d606f1d089d51c01a08d2289a7214272e",
+        "v": 28
+      },
+      "actionHash": "0x4a86cc743ba53dfd9ebf4e935ec8df8d4c4dc3a8cb2ffec0176f59bd12eb7353"
+    },
+    {
+      "name": "setExternalPerpPxBounds",
+      "isTestnet": false,
+      "action": {
+        "type": "perpDeploy",
+        "setExternalPerpPxBounds": [
+          [
+            "xyz:BTC",
+            "0.05"
+          ],
+          [
+            "xyz:ETH",
+            null
+          ]
+        ]
+      },
+      "signature": {
+        "r": "0x9ca63b1b414aa10de475e1c945d364da78a67ffe7ea2be81b9a9080efb0a31b6",
+        "s": "0x0dc95a05c7b437fb5b0d6ce98413f0823ea78096a96e6e0ebec2951b814923ae",
+        "v": 28
+      },
+      "actionHash": "0x3e1b62f041ac0717f7c725aa2993322fdaf4e37c60cb18b1b7c6813b3f56cd73"
+    },
+    {
+      "name": "order.priorityAlo",
+      "isTestnet": true,
+      "action": {
+        "type": "order",
+        "orders": [
+          {
+            "a": 0,
+            "b": true,
+            "p": "80000",
+            "s": "0.001",
+            "r": false,
+            "t": {
+              "limit": {
+                "tif": "Alo"
+              }
+            }
+          },
+          {
+            "a": 110001,
+            "b": true,
+            "p": "80000",
+            "s": "0.001",
+            "r": false,
+            "t": {
+              "limit": {
+                "tif": "Alo"
+              }
+            }
+          }
+        ],
+        "grouping": {
+          "p": 1
+        }
+      },
+      "signature": {
+        "r": "0x0a55b15c6bac47890d4740043d7fe37b49aa73479aacad114acb5c17d9e2c7f3",
+        "s": "0x404dcfedf2961ed8cdfb95425b1a123f478e744c04d9866be2a7004cde550872",
+        "v": 28
+      },
+      "actionHash": "0xe045aee0dfb5fa29e0154e569c9c3b72c32b5b2624b4b95e9cd0cce2da91bec6"
+    },
+    {
+      "name": "order.priorityIoc",
+      "isTestnet": true,
+      "action": {
+        "type": "order",
+        "orders": [
+          {
+            "a": 0,
+            "b": true,
+            "p": "80000",
+            "s": "0.001",
+            "r": false,
+            "t": {
+              "limit": {
+                "tif": "Ioc"
+              }
+            }
+          }
+        ],
+        "grouping": {
+          "p": 80000
+        },
+        "builder": {
+          "b": "0x3c44cdddb6a900fa2b585dd299e03d12fa4293bc",
+          "f": 10
+        }
+      },
+      "signature": {
+        "r": "0x69e5f916c92fc564aedf2898630ae657ac1887406ee03f9cdae23188935b141a",
+        "s": "0x6a6eb191e22999b55c4817eae7c5be14258aaa483e90f278b2d25b39d61d0178",
+        "v": 28
+      },
+      "actionHash": "0x20969ff0854a2b9f20bf6585151e55a3615a6a921ddd5785d80a6c1ab83dc404"
+    },
+    {
+      "name": "cancel.fast",
+      "isTestnet": true,
+      "action": {
+        "type": "cancel",
+        "cancels": [
+          {
+            "a": 0,
+            "o": 91490942
+          }
+        ],
+        "f": true
+      },
+      "signature": {
+        "r": "0x379cf96013296fafacee01122de3b6762cff908b30aca3920401f08662ab0a6e",
+        "s": "0x3daa88a50faf24750c36939a56790eb4533d0f7e686f2cb449d1a91f04c8e8ed",
+        "v": 27
+      },
+      "actionHash": "0x52486032177c9b5afb13dd565fb1e99ba73c663770ccacd47852846eea922209"
+    },
+    {
+      "name": "cancelByCloid.fast",
+      "isTestnet": true,
+      "action": {
+        "type": "cancelByCloid",
+        "cancels": [
+          {
+            "asset": 0,
+            "cloid": "0x00000000000000000000000000000001"
+          }
+        ],
+        "f": true
+      },
+      "signature": {
+        "r": "0x90318eed430b75bf0e1680d18c924ea54ed4e20f3d424f05044d9bdb45fc189e",
+        "s": "0x2177374ff403181d312c49683432453836749be71661cc21e0a8565b4c9fcf6e",
+        "v": 28
+      },
+      "actionHash": "0xf408d91929907427ee838ec6b456b13905de53baacc013335606438552a7ecf3"
+    },
+    {
+      "name": "twapOrder.startAbove",
+      "isTestnet": true,
+      "action": {
+        "type": "twapOrder",
+        "twap": {
+          "a": 0,
+          "b": true,
+          "s": "0.01",
+          "r": false,
+          "m": 30,
+          "t": false
+        },
+        "details": {
+          "t": {
+            "p": "90000",
+            "a": true
+          },
+          "s": null
+        }
+      },
+      "signature": {
+        "r": "0x2e71b6bca01737c7bf150157ab18daf8f4a9612e3f29f2d5eea68ef1bbe969df",
+        "s": "0x113a025cda628822f9b3fdad9523a157ff9ee3a3fa87741157ee09410f25aa4f",
+        "v": 28
+      },
+      "actionHash": "0x8644cfdbbdff58d724fcdf0ebbb45d5557bbac5c030e6b63ded4a874c9c07697"
+    },
+    {
+      "name": "twapOrder.startBelowWorst",
+      "isTestnet": true,
+      "action": {
+        "type": "twapOrder",
+        "twap": {
+          "a": 0,
+          "b": true,
+          "s": "0.01",
+          "r": false,
+          "m": 30,
+          "t": false
+        },
+        "details": {
+          "t": {
+            "p": "80000.5",
+            "a": false
+          },
+          "s": "95000"
+        }
+      },
+      "signature": {
+        "r": "0x7ba0e4f82c06cf2cdaefcf38023db20989783cc9634f8cab63ca9baf4cc8b689",
+        "s": "0x42be3711af1379ef659ecd45dd0f7d6dcefda4efc0164226488d1403c028f7ca",
+        "v": 27
+      },
+      "actionHash": "0x8aea577a83b397805cb03d730333d5a1de8328e9d826b5595bd28cec05a4fe44"
+    },
+    {
+      "name": "twapOrder.worst",
+      "isTestnet": true,
+      "action": {
+        "type": "twapOrder",
+        "twap": {
+          "a": 0,
+          "b": true,
+          "s": "0.01",
+          "r": false,
+          "m": 30,
+          "t": false
+        },
+        "details": {
+          "t": null,
+          "s": "95000"
+        }
+      },
+      "signature": {
+        "r": "0x4c0085608d2820b4a0eb581c3c4394aee158b4b79bdf9bccb8175e742844b947",
+        "s": "0x37cfda75266f9ef4b4ec582ea4371788699880f2f084a7e1347dd834b07935d5",
+        "v": 27
+      },
+      "actionHash": "0x5c1166bee37e2bc8717c0682a6f22edfe9e84efba2746cc3d98a4c45190b9dc5"
+    },
+    {
+      "name": "topUpIsolatedOnlyMargin",
+      "isTestnet": true,
+      "action": {
+        "type": "topUpIsolatedOnlyMargin",
+        "asset": 110001,
+        "leverage": "2.5"
+      },
+      "signature": {
+        "r": "0x0796bad13a9256d3f9a1f1e72a61bbc791fe55f911fa8627b2e9ae6c882dfeca",
+        "s": "0x348937249bd3952f6c0c636e5678718fa9db94690ea4a1f973cd6fdd533882b7",
+        "v": 27
+      },
+      "actionHash": "0x414801b5100fe065c948e0bfd6c3010ca0fc7a60d5171f387496e549c8c1eeee"
+    },
+    {
+      "name": "subAccountModify",
+      "isTestnet": true,
+      "action": {
+        "type": "subAccountModify",
+        "subAccountUser": "0x0d1d9635d0640821d15e323ac8adadfa9c111414",
+        "name": "desk two"
+      },
+      "signature": {
+        "r": "0x708267fc3413010cc7d25412590f0c923b920e7df5cd233cc727aaffc44ab83a",
+        "s": "0x13574da3cd6ae4b1f8b8993a6518127e18fc2b5c7848f0d610de02a28b18df32",
+        "v": 28
+      },
+      "actionHash": "0xb408bbeb59fa23626d0cd662af680ca64c82eac5deb98b1cb13cad54fb14d94b"
+    },
+    {
+      "name": "setDisplayName",
+      "isTestnet": true,
+      "action": {
+        "type": "setDisplayName",
+        "displayName": "dfu"
+      },
+      "signature": {
+        "r": "0x06a1682362212894f5af6f946f3ad0d3776a76b626e9b9b6f483fe5f94bf7241",
+        "s": "0x11d870e1825ae4ba4dc0a9f6dec05adaee37fc70636714ffb2a9dc54db4101cd",
+        "v": 27
+      },
+      "actionHash": "0x6d3ae25e7cf08fdc6971c4f7c88b3435a1302cb12a6c975faf40332754b8b88f"
+    },
+    {
+      "name": "setDisplayName.removed",
+      "isTestnet": true,
+      "action": {
+        "type": "setDisplayName",
+        "displayName": ""
+      },
+      "signature": {
+        "r": "0x9e53b5eec0de02d312e49aecb1de59b25a36cd72bcd72ad2fc006bfe7e2dd28f",
+        "s": "0x1bf8d4d45033963dcb472cf110d20843fa2d8317828b46f4bba759ceb1b10005",
+        "v": 27
+      },
+      "actionHash": "0x2e398f53c58d9b0ea30c044f77d8dd5dc27d29cbee30b6dcec86e860b8264180"
+    },
+    {
+      "name": "registerReferrer",
+      "isTestnet": true,
+      "action": {
+        "type": "registerReferrer",
+        "code": "DFU"
+      },
+      "signature": {
+        "r": "0x7e549b71507f91a5bd3acbd10d7507c5af4e0a03ed3f262479c7a79b8983bc85",
+        "s": "0x2c81e25a050067e7e24b40555e55385a3e5ae6021e1237498ba1603665298a5b",
+        "v": 27
+      },
+      "actionHash": "0x294f8dac9ca13d480ca57e93e3fd001590289ef637246993138bac2d6235361a"
+    },
+    {
+      "name": "spotUser.keepDust",
+      "isTestnet": true,
+      "action": {
+        "type": "spotUser",
+        "toggleSpotDusting": {
+          "optOut": true
+        }
+      },
+      "signature": {
+        "r": "0xd5602e6a9ad8a346c141c1a72a21a83ec8bc76980cf25b929170a3d9be80c543",
+        "s": "0x674cb469f6c8e64738b4eb9139f87f9d5f96fd4d0ede6ad114e7fd64dd46b5a2",
+        "v": 28
+      },
+      "actionHash": "0x4dcaab3ccc351fabfc76cd548778ebf0687b55f32cb6333e95f97564c2c1d3e9"
+    },
+    {
+      "name": "spotUser.sellDust",
+      "isTestnet": true,
+      "action": {
+        "type": "spotUser",
+        "toggleSpotDusting": {
+          "optOut": false
+        }
+      },
+      "signature": {
+        "r": "0x12cc69c7bd932f18dfc0f99939e0742f9fc4a596b99b83428d1b28e5e56ff99e",
+        "s": "0x257844320a563c91bac69433f3aab9ab36dc3066c88e6068690d2d43c436a202",
+        "v": 28
+      },
+      "actionHash": "0x190a863915de004bd30a7d413c7f20d1c7b3e002692c45298eafc0bccd57347f"
+    },
+    {
+      "name": "evmUserModify.big",
+      "isTestnet": true,
+      "action": {
+        "type": "evmUserModify",
+        "usingBigBlocks": true
+      },
+      "signature": {
+        "r": "0x7f7e5410b3635830fc0a5cd2bb678b4e2f981fe3d0c79a16aa6df78f540ac07f",
+        "s": "0x6b0bcee8e952bd42f80f43ea9a1a7a529d2d7a4c21ff45aae5de6e2044ac9d5f",
+        "v": 28
+      },
+      "actionHash": "0x23649001df49f35b42d89f29c0e69ca978a6b08d6d01e8a24a2a140695f2ed7b"
+    },
+    {
+      "name": "evmUserModify.small",
+      "isTestnet": true,
+      "action": {
+        "type": "evmUserModify",
+        "usingBigBlocks": false
+      },
+      "signature": {
+        "r": "0x49c903693f73f9f489d5ddcda4653a22c15c9e058e5b5a05a252f924905bb7d1",
+        "s": "0x44776fbd164f13099e1ee748af522ce5301433b82c815c347227e5e0fe9dfb9f",
+        "v": 28
+      },
+      "actionHash": "0x0b900905ba9fddc2371338192550736054b8a9c79b7ae9e03d3176d867cf34dc"
+    },
+    {
+      "name": "gossipPriorityBid",
+      "isTestnet": true,
+      "action": {
+        "type": "gossipPriorityBid",
+        "slotId": 0,
+        "ip": "203.0.113.7",
+        "maxGas": 100000000
+      },
+      "signature": {
+        "r": "0x22866d72ba55a6418d31bc2116c90f1c504e87dd522e43d54179413d57f196fd",
+        "s": "0x35ef492b115ae81b53dd8e3029ef4f33acf436f95ecdc6f90cfe19d040ec7662",
+        "v": 28
+      },
+      "actionHash": "0x5a376b3ae83be5270a15fba9b1263c65eef857c478cd1f372199b0f9b465fee8"
+    },
+    {
+      "name": "gossipPriorityBid.v6",
+      "isTestnet": true,
+      "action": {
+        "type": "gossipPriorityBid",
+        "slotId": 1,
+        "ip": "2001:db8::1",
+        "maxGas": 10000000
+      },
+      "signature": {
+        "r": "0x973ea893ff5f864e464e8ece9dae07a2e9b004326adecf4352fc91202811bbf9",
+        "s": "0x633aebcdbd96aa96b66d14f050c60f36e80cdb120a9891a60fe22f0bebba105c",
+        "v": 28
+      },
+      "actionHash": "0x7ce1b0308c63559609ab3941fdc90ebf25f821d7d2acf8ecc46d705d146ca429"
+    },
+    {
+      "name": "createVault",
+      "isTestnet": true,
+      "action": {
+        "type": "createVault",
+        "name": "Test vault",
+        "description": "A vault that tests things.",
+        "initialUsd": 100500000,
+        "nonce": 1790412105001
+      },
+      "signature": {
+        "r": "0xed00c3b33bbef788a57ab2cd9499212f2f7dd131bf9d102e1c1549adcfe8a2cd",
+        "s": "0x345a9ce1118232ab40af3c8fece12210474ff534bc3caa2e85a8eb1a4c4fe2f1",
+        "v": 27
+      },
+      "actionHash": "0x756b15d681195c915eb74d3d474976f840732d58ef2e9e1b1630bc068c996e61"
+    },
+    {
+      "name": "vaultModify",
+      "isTestnet": true,
+      "action": {
+        "type": "vaultModify",
+        "vaultAddress": "0xdfc24b077bc1425ad1dea75bcb6f8158e10df303",
+        "allowDeposits": false,
+        "alwaysCloseOnWithdraw": true
+      },
+      "signature": {
+        "r": "0xff87733026ebda93ab1383830969d73e062e417d95a0d0622a518349da57d127",
+        "s": "0x5cec697724c11d4c463357d39a32c818fd885f06f4fcbb4d2e873ef9d5396030",
+        "v": 28
+      },
+      "actionHash": "0xdc75f469837ff07fde5a326ca3d39a8ec6f1ea6c79e95275a1b8bad205a47acb"
+    },
+    {
+      "name": "vaultModify.one",
+      "isTestnet": true,
+      "action": {
+        "type": "vaultModify",
+        "vaultAddress": "0xdfc24b077bc1425ad1dea75bcb6f8158e10df303",
+        "allowDeposits": null,
+        "alwaysCloseOnWithdraw": false
+      },
+      "signature": {
+        "r": "0x9b89c730cb5af0cb5bb797b81ab5a67b47c8ac74e693e01027c1a20d83b9ae2f",
+        "s": "0x5c6b68653bf820017f1070ae0a52469c0a1bdb410a47a622a49c8de0b835a582",
+        "v": 27
+      },
+      "actionHash": "0x68c3a8d697ca8db9cf7534667722696116e23e4277c153944d98c8ab81c7bf84"
+    },
+    {
+      "name": "vaultDistribute",
+      "isTestnet": true,
+      "action": {
+        "type": "vaultDistribute",
+        "vaultAddress": "0xdfc24b077bc1425ad1dea75bcb6f8158e10df303",
+        "usd": 12500000
+      },
+      "signature": {
+        "r": "0x7b056a5710612396a0794c91564c08c08200668388fa17bc4b9a6512b0c09066",
+        "s": "0x2d559b0ae43daea4d94b1bac48505fa804a84380435e9586d683ab26700e7443",
+        "v": 28
+      },
+      "actionHash": "0x6745f6d1496480e0309ff7120b0c3f11bd48923caa5b6246c31a5e1e84f04bf6"
+    },
+    {
+      "name": "vaultDistribute.close",
+      "isTestnet": true,
+      "action": {
+        "type": "vaultDistribute",
+        "vaultAddress": "0xdfc24b077bc1425ad1dea75bcb6f8158e10df303",
+        "usd": 0
+      },
+      "signature": {
+        "r": "0x4ef38ae2172885068aef1d2b58b758f04206dabc3c88310365116d3d39014e7b",
+        "s": "0x2610abb7a38eb7a9fce883cf524523e048f26dfd882e9559816d65c38b3e5cde",
+        "v": 28
+      },
+      "actionHash": "0x6040be259b7abd4b0d91a082d410e5ce3d2aa0f5b0e018348d63a43e1d03fe3d"
+    },
+    {
+      "name": "order.subBuilders",
+      "isTestnet": true,
+      "action": {
+        "type": "order",
+        "orders": [
+          {
+            "a": 0,
+            "b": true,
+            "p": "80000",
+            "s": "0.001",
+            "r": false,
+            "t": {
+              "limit": {
+                "tif": "Gtc"
+              }
+            }
+          }
+        ],
+        "grouping": "na",
+        "builder": {
+          "b": "0x3c44cdddb6a900fa2b585dd299e03d12fa4293bc",
+          "f": 10,
+          "s": [
+            {
+              "b": "0x0d1d9635d0640821d15e323ac8adadfa9c111414",
+              "s": 50000
+            },
+            {
+              "b": "0xdfc24b077bc1425ad1dea75bcb6f8158e10df303",
+              "s": 1
+            }
+          ]
+        }
+      },
+      "signature": {
+        "r": "0xdaed976d75aaf70f7a090d19fffe6a7d136ef2140a07f7fd7fde52965885a8bf",
+        "s": "0x2c81ede705d792bdbd06d6db005eb4ad0b729889699acd868ade4dd0747fafac",
+        "v": 28
+      },
+      "actionHash": "0x3dfc72b1ddd904a7ac806594739b446d79fcf702ddac142b38bb08a3a33e9dfe"
+    },
+    {
+      "name": "gossipPriorityBid.slot2",
+      "isTestnet": true,
+      "action": {
+        "type": "gossipPriorityBid",
+        "slotId": 2,
+        "ip": "203.0.113.7",
+        "maxGas": 1036226810
+      },
+      "signature": {
+        "r": "0x6af786e62a41ff314b1a075d90d3cefbc68c96e3f73bc7a0f0d57ebaceb559b1",
+        "s": "0x451d30624ec3f3bfac1673e7a7ea95f2eb3a4e6adf27c009fb5d79c972535379",
+        "v": 28
+      },
+      "actionHash": "0xcd229bfab08126c13a2598044dbfa4f836cd803fee6bead7d2bae5058c800ef6"
+    },
+    {
+      "name": "validatorL1Vote",
+      "isTestnet": true,
+      "action": {
+        "type": "validatorL1Vote",
+        "D": "ATOM"
+      },
+      "signature": {
+        "r": "0x82346f8a141dc717c26a4210ffb917e4a1a31b84f7a6483f5e21c78531f1424c",
+        "s": "0x4c9537e8624228c9d46946f018f46571d552f5728537067713bb93f80d1f1bdf",
+        "v": 27
+      },
+      "actionHash": "0x3336d3696f4c194c95cefb4ea1b1e9ecc4dec3f9fa65a955996b408d876c6339"
+    },
+    {
+      "name": "setFeeTrialsDisabled",
+      "isTestnet": true,
+      "action": {
+        "type": "perpDeploy",
+        "setFeeTrialsDisabled": {
+          "dex": "xyz",
+          "disabled": true
+        }
+      },
+      "signature": {
+        "r": "0x5f154c11367ce7d003a7529a3f1705f9480aaffaf1bac385fc7f194027ce65dc",
+        "s": "0x6ec6b5958eac2633a90e1485bf3bdf82448a35c514d5bebc9f32775edf5638a9",
+        "v": 27
+      },
+      "actionHash": "0x3ff2063d08e6374e88707c15043e57b188cbbe428a766a13b2779de1a73f578d"
+    },
+    {
+      "name": "setFundingPremiumFormulas",
+      "isTestnet": true,
+      "action": {
+        "type": "perpDeploy",
+        "setFundingPremiumFormulas": [
+          [
+            "xyz:BTC",
+            "s"
+          ],
+          [
+            "xyz:ETH",
+            "m"
+          ]
+        ]
+      },
+      "signature": {
+        "r": "0x2bb5072482a6bb12b71dc9ccbbe047aea1e22c673609dddb4cf33fffcb43e940",
+        "s": "0x52887949c89281f72130637d96a0d2aa2f0af60168666c95a634e8f1b43b5eba",
+        "v": 27
+      },
+      "actionHash": "0x4a86cc743ba53dfd9ebf4e935ec8df8d4c4dc3a8cb2ffec0176f59bd12eb7353"
+    },
+    {
+      "name": "setExternalPerpPxBounds",
+      "isTestnet": true,
+      "action": {
+        "type": "perpDeploy",
+        "setExternalPerpPxBounds": [
+          [
+            "xyz:BTC",
+            "0.05"
+          ],
+          [
+            "xyz:ETH",
+            null
+          ]
+        ]
+      },
+      "signature": {
+        "r": "0x534df2a1ed0cd90adb51d2da408a78e97c00b38b2722f314f254d8145dd1fbfe",
+        "s": "0x434154d6fba2e46f34150e6503481b37a0224e058ce10bebb6cc454d5ac04309",
+        "v": 27
+      },
+      "actionHash": "0x3e1b62f041ac0717f7c725aa2993322fdaf4e37c60cb18b1b7c6813b3f56cd73"
+    }
+  ],
+  "userSigned": [
+    {
+      "name": "linkStakingUser.request",
+      "isTestnet": false,
+      "action": {
+        "type": "linkStakingUser",
+        "signatureChainId": "0xa4b1",
+        "hyperliquidChain": "Mainnet",
+        "user": "0x0d1d9635d0640821d15e323ac8adadfa9c111414",
+        "isFinalize": false,
+        "nonce": 1790412105001
+      },
+      "signature": {
+        "r": "0x32cfecdf67b8f53f62cac39cdc8c7a65abfd8d7a962054b5ead1e99f91f80d3f",
+        "s": "0x005c5f35c4ff7811eab9b21595cd8cf4e98fc450173deab95df48691b7d048ff",
+        "v": 27
+      }
+    },
+    {
+      "name": "linkStakingUser.finalize",
+      "isTestnet": false,
+      "action": {
+        "type": "linkStakingUser",
+        "signatureChainId": "0xa4b1",
+        "hyperliquidChain": "Mainnet",
+        "user": "0x3c44cdddb6a900fa2b585dd299e03d12fa4293bc",
+        "isFinalize": true,
+        "nonce": 1790412105001
+      },
+      "signature": {
+        "r": "0x87cafc4ba6ada366073bbcad15975ef36b3ac9be646ccbce119eb28b4eca4e86",
+        "s": "0x7250044f406932e11f8b55d27a018f2b82e5ead0724d437650fa062037482cde",
+        "v": 27
+      }
+    },
+    {
+      "name": "stakingLinkDisableTradingUser",
+      "isTestnet": false,
+      "action": {
+        "type": "stakingLinkDisableTradingUser",
+        "signatureChainId": "0xa4b1",
+        "hyperliquidChain": "Mainnet",
+        "tradingUser": "0x3c44cdddb6a900fa2b585dd299e03d12fa4293bc",
+        "nonce": 1790412105001
+      },
+      "signature": {
+        "r": "0x1f2acd6671c814eb5e37f939eec67d5ec90434999b10cd0791125608c1376507",
+        "s": "0x2482a81d9df025885f0f1a12d1298a575a4a2885d035b589523cdedaab17aa5c",
+        "v": 28
+      }
+    },
+    {
+      "name": "userPortfolioMargin",
+      "isTestnet": false,
+      "action": {
+        "type": "userPortfolioMargin",
+        "signatureChainId": "0xa4b1",
+        "hyperliquidChain": "Mainnet",
+        "user": "0x0d1d9635d0640821d15e323ac8adadfa9c111414",
+        "enabled": true,
+        "nonce": 1790412105001
+      },
+      "signature": {
+        "r": "0xc39083ad3c2d4d3c8111cca758d7aaabec90c6614131edcb32491a8ce9735761",
+        "s": "0x292723d3d46e42ffe7b9d33d0cca8e467a86de41462ce26933ed3daba69b6141",
+        "v": 27
+      }
+    },
+    {
+      "name": "linkStakingUser.request",
+      "isTestnet": true,
+      "action": {
+        "type": "linkStakingUser",
+        "signatureChainId": "0x66eee",
+        "hyperliquidChain": "Testnet",
+        "user": "0x0d1d9635d0640821d15e323ac8adadfa9c111414",
+        "isFinalize": false,
+        "nonce": 1790412105001
+      },
+      "signature": {
+        "r": "0x74411f3001ef00f46603ec6851c574ae3b4b982fd27642bfbc0409b37404b289",
+        "s": "0x6bfc26388004283dba426101efd65e4aaf6a46a98d03f93d8adde39d90822150",
+        "v": 28
+      }
+    },
+    {
+      "name": "linkStakingUser.finalize",
+      "isTestnet": true,
+      "action": {
+        "type": "linkStakingUser",
+        "signatureChainId": "0x66eee",
+        "hyperliquidChain": "Testnet",
+        "user": "0x3c44cdddb6a900fa2b585dd299e03d12fa4293bc",
+        "isFinalize": true,
+        "nonce": 1790412105001
+      },
+      "signature": {
+        "r": "0x2c3f32d67aa0b07e07a29ae249b841cd12f0c08cb47556ac96257bb891eedb14",
+        "s": "0x2305a097f7642d29315f71744f723bc8603e9b637e2222cdc74ab73f02d34c78",
+        "v": 28
+      }
+    },
+    {
+      "name": "stakingLinkDisableTradingUser",
+      "isTestnet": true,
+      "action": {
+        "type": "stakingLinkDisableTradingUser",
+        "signatureChainId": "0x66eee",
+        "hyperliquidChain": "Testnet",
+        "tradingUser": "0x3c44cdddb6a900fa2b585dd299e03d12fa4293bc",
+        "nonce": 1790412105001
+      },
+      "signature": {
+        "r": "0x5acaac57692d0ca245732457589ecd9cdfd77f073d55a23262b99702cf486bf1",
+        "s": "0x2031b3a2185ab52833f126c10f52bdf130f6da18862223ed13b3718b7a615f12",
+        "v": 28
+      }
+    },
+    {
+      "name": "userPortfolioMargin",
+      "isTestnet": true,
+      "action": {
+        "type": "userPortfolioMargin",
+        "signatureChainId": "0x66eee",
+        "hyperliquidChain": "Testnet",
+        "user": "0x0d1d9635d0640821d15e323ac8adadfa9c111414",
+        "enabled": true,
+        "nonce": 1790412105001
+      },
+      "signature": {
+        "r": "0xa1021573fc85f33beee63a02742cb63615cd4cbfb00b1a6f0c08fa9e2a7ecfd7",
+        "s": "0x0d8607186a14cfd424902c7560b718d6d99013b05c94e94501f7a1e88cf64dbd",
+        "v": 27
+      }
+    }
+  ],
+  "multiSig": [
+    {
+      "name": "userSetAbstraction.i",
+      "isTestnet": false,
+      "action": {
+        "type": "multiSig",
+        "signatureChainId": "0xa4b1",
+        "signatures": [
+          {
+            "r": "0x60fb8301636f932a9598ce6f4a1afccd1ec3348666129cfe9e8a30e11d74e286",
+            "s": "0x5c19aa7255f021384010dfc8fc45bc7e27dbc9b2e1b9f03692a45e71d6c11d25",
+            "v": 27
+          },
+          {
+            "r": "0x48ed59ce36ac1e1c2f78afdd4c5c8f365e877deced0327064ca441eca48c87f0",
+            "s": "0x1187ba820766e9df9a4f72f266e11199886310e62249082e1db0d7ae23bc8272",
+            "v": 27
+          }
+        ],
+        "payload": {
+          "multiSigUser": "0xdfc24b077bc1425ad1dea75bcb6f8158e10df303",
+          "outerSigner": "0x14791697260e4c9a71f18484c9f997b308e59325",
+          "action": {
+            "type": "userSetAbstraction",
+            "signatureChainId": "0xa4b1",
+            "hyperliquidChain": "Mainnet",
+            "user": "0x0d1d9635d0640821d15e323ac8adadfa9c111414",
+            "abstraction": "i",
+            "nonce": 1790412105001
+          }
+        }
+      },
+      "signature": {
+        "r": "0x1552bff133a5fec026622ac147c49c0652f431d4cdc5031a004705a012c791ea",
+        "s": "0x29bdc2918372c42d2c8b7ad17d294c693140d2f84f5013cafc535b0726c06b21",
+        "v": 28
+      }
+    },
+    {
+      "name": "userSetAbstraction.u",
+      "isTestnet": false,
+      "action": {
+        "type": "multiSig",
+        "signatureChainId": "0xa4b1",
+        "signatures": [
+          {
+            "r": "0x526f2e0dcd9bc71a757bb99fbd5bdc9e92ed1fd108ca1e572d771303e9d7f97d",
+            "s": "0x48a81666b013bd75b5c82c6d82dec018dfb78f471b4bab2d0ff1150aeec445b0",
+            "v": 28
+          },
+          {
+            "r": "0x675f190a1853dafcdeb49acaee2e5346ce9be19a885477df829c8b5e566a2a4b",
+            "s": "0x18a69da2e10b15d7334f0a68c2400042585ba45467a35813fa28e13df0210147",
+            "v": 27
+          }
+        ],
+        "payload": {
+          "multiSigUser": "0xdfc24b077bc1425ad1dea75bcb6f8158e10df303",
+          "outerSigner": "0x14791697260e4c9a71f18484c9f997b308e59325",
+          "action": {
+            "type": "userSetAbstraction",
+            "signatureChainId": "0xa4b1",
+            "hyperliquidChain": "Mainnet",
+            "user": "0x0d1d9635d0640821d15e323ac8adadfa9c111414",
+            "abstraction": "u",
+            "nonce": 1790412105001
+          }
+        }
+      },
+      "signature": {
+        "r": "0x87229763a5db2236ba37134fda5cc9c3517b6097b90dfa02caede02bc132bedd",
+        "s": "0x3ba5c0066085f76c9fb470bcb553fb6ccd1346038cad9089ece23ba93ff19940",
+        "v": 28
+      }
+    },
+    {
+      "name": "userSetAbstraction.p",
+      "isTestnet": false,
+      "action": {
+        "type": "multiSig",
+        "signatureChainId": "0xa4b1",
+        "signatures": [
+          {
+            "r": "0xafc1483e8b2b7102ae7d9def9633bcc9ad8ac4ec34c88a25fce7e825a668b3d0",
+            "s": "0x21fd7a1453c62a7ae2f9230137726c92020fb5dc289bde3c76d81a7229fc0d6f",
+            "v": 28
+          },
+          {
+            "r": "0xb0f0ffd72fa4ca6888c464aaf6fc8140f79df4fc149ae7e446877304f69c6ce2",
+            "s": "0xcc1085c1af54b3c83079330c4ffd89133c029b24a78b2429d926a1d358c8f5b",
+            "v": 28
+          }
+        ],
+        "payload": {
+          "multiSigUser": "0xdfc24b077bc1425ad1dea75bcb6f8158e10df303",
+          "outerSigner": "0x14791697260e4c9a71f18484c9f997b308e59325",
+          "action": {
+            "type": "userSetAbstraction",
+            "signatureChainId": "0xa4b1",
+            "hyperliquidChain": "Mainnet",
+            "user": "0x0d1d9635d0640821d15e323ac8adadfa9c111414",
+            "abstraction": "p",
+            "nonce": 1790412105001
+          }
+        }
+      },
+      "signature": {
+        "r": "0x50f647726a0ccad50dad08da40fcee58fd88798fa90621996f44963d25b36751",
+        "s": "0x6797e2f32d5ad665b7d5648f92ccd3f8f3c9e361f057edbfc75ac5c348064ecf",
+        "v": 27
+      }
+    },
+    {
+      "name": "userSetAbstraction.i",
+      "isTestnet": true,
+      "action": {
+        "type": "multiSig",
+        "signatureChainId": "0x66eee",
+        "signatures": [
+          {
+            "r": "0x6ee205d3e0480c45a1265b2e3e6bc76aaa528f15617727d366347dea34467f8f",
+            "s": "0x6f59912b1ee9eae5b246e2845cf095f1660e1e055426325e6e757c98c8376961",
+            "v": 28
+          },
+          {
+            "r": "0x8edc577ef121850db16f5c341fb94554cc7edd399fffd72b4c170a9c11e053e5",
+            "s": "0x17db2a7656262a3d51a24620e479519c0e1df9d9aedf9bd603605d80889662d9",
+            "v": 28
+          }
+        ],
+        "payload": {
+          "multiSigUser": "0xdfc24b077bc1425ad1dea75bcb6f8158e10df303",
+          "outerSigner": "0x14791697260e4c9a71f18484c9f997b308e59325",
+          "action": {
+            "type": "userSetAbstraction",
+            "signatureChainId": "0x66eee",
+            "hyperliquidChain": "Testnet",
+            "user": "0x0d1d9635d0640821d15e323ac8adadfa9c111414",
+            "abstraction": "i",
+            "nonce": 1790412105001
+          }
+        }
+      },
+      "signature": {
+        "r": "0x121d631681cf5e5e7b5b1dc2b9b19b4dd988af1ac094e88bf759adf3b05f85a7",
+        "s": "0x12658460cd94dc5d2ab44ffa35679a42dfa1db64ce1c07ce67836a6e363c7560",
+        "v": 28
+      }
+    },
+    {
+      "name": "userSetAbstraction.u",
+      "isTestnet": true,
+      "action": {
+        "type": "multiSig",
+        "signatureChainId": "0x66eee",
+        "signatures": [
+          {
+            "r": "0xfdb5b2f49d2285a60a5dc970cbb6cf83fd84cd44c1912304ba895d135c80fe8f",
+            "s": "0x23c0cdead5fcda9d998fe9923390efced7681cf5f9d85d1937780126cbd780ed",
+            "v": 27
+          },
+          {
+            "r": "0x28f98ca7ca36daf67048c4c65d98c607ca40b15d64c1b61295d7265e335108b8",
+            "s": "0x543ecfa71db98fa61ba0fe8aab151f23c4e59c102946b1901ce7040037d45d65",
+            "v": 28
+          }
+        ],
+        "payload": {
+          "multiSigUser": "0xdfc24b077bc1425ad1dea75bcb6f8158e10df303",
+          "outerSigner": "0x14791697260e4c9a71f18484c9f997b308e59325",
+          "action": {
+            "type": "userSetAbstraction",
+            "signatureChainId": "0x66eee",
+            "hyperliquidChain": "Testnet",
+            "user": "0x0d1d9635d0640821d15e323ac8adadfa9c111414",
+            "abstraction": "u",
+            "nonce": 1790412105001
+          }
+        }
+      },
+      "signature": {
+        "r": "0x1209ea27e3bb4bdadc86bee7100322215a1bfb35d0e12c73d3d72fe4b5aa123d",
+        "s": "0x4c6a03d2c2838b9beedf88abcc4707322a3c29cc24b878f9e85e279fd304fa9e",
+        "v": 28
+      }
+    },
+    {
+      "name": "userSetAbstraction.p",
+      "isTestnet": true,
+      "action": {
+        "type": "multiSig",
+        "signatureChainId": "0x66eee",
+        "signatures": [
+          {
+            "r": "0x5b1def029c82e0fe611bc1aeb240ea6fc1c9aeb7cea8c1eb90d8c8bd5ba6595e",
+            "s": "0x5b19a20717d6247459eec2c70427c8f99d601c6046167d3eeeff942b82de24cc",
+            "v": 27
+          },
+          {
+            "r": "0xf38b53d4f824fe5d7b57d46ad6b40666acc91b2d2fd4b4d45b1afde8c711a430",
+            "s": "0x49d6adee1a83dbe9b107a51031545478c4aa6e0ac1f00fa9081bf077621b2f10",
+            "v": 27
+          }
+        ],
+        "payload": {
+          "multiSigUser": "0xdfc24b077bc1425ad1dea75bcb6f8158e10df303",
+          "outerSigner": "0x14791697260e4c9a71f18484c9f997b308e59325",
+          "action": {
+            "type": "userSetAbstraction",
+            "signatureChainId": "0x66eee",
+            "hyperliquidChain": "Testnet",
+            "user": "0x0d1d9635d0640821d15e323ac8adadfa9c111414",
+            "abstraction": "p",
+            "nonce": 1790412105001
+          }
+        }
+      },
+      "signature": {
+        "r": "0x7a690d05979433752fee71869da957f603032ee7a97f64177e4e1dc04685c0f0",
+        "s": "0x6d623a7b7860fb082fd4ed553db659ff608a7bce01335fc5c76d73bce65f8cbd",
+        "v": 27
+      }
+    }
+  ]
+}

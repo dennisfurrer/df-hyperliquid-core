@@ -6,6 +6,10 @@
 //! `multiSig` and signs that as `SendMultiSig`, a user-signed action over its hash. All as the
 //! venue's Python SDK nests and signs them.
 //!
+//! The venue hashes what it read, written back its own way. `just testnet` holds every action of this
+//! crate to that: a signature's numbers have no leading zeros, `sendToEvmWithData`'s data is bytes, and
+//! `userSetAbstraction`'s mode is one letter.
+//!
 //! ```
 //! # #[cfg(feature = "sign")]
 //! # fn run() -> Result<(), Box<dyn std::error::Error>> {
@@ -45,7 +49,8 @@ pub struct MultiSig {
     pub user: Address,
     /// `outerSigner`: the signer that posts the action and signs the outer `SendMultiSig`.
     pub outer_signer: Address,
-    /// The action as the account would send it alone, `type` and all.
+    /// The action, `type` and all, as the account would send it alone but for what
+    /// [`UserAction::multi_sig_action`] writes apart.
     pub action: Map,
     /// Each signer's signature, in the order collected: over [`MultiSig::payload_digest`] for an L1
     /// action, over [`UserAction::multi_sig_typed`] for a user-signed one.
@@ -55,7 +60,7 @@ pub struct MultiSig {
 impl MultiSig {
     /// An L1 action, with no signatures yet.
     #[must_use]
-    pub fn new(user: Address, outer_signer: Address, action: &impl L1Action) -> Self {
+    pub fn new(user: Address, outer_signer: Address, action: &(impl L1Action + ?Sized)) -> Self {
         MultiSig { user, outer_signer, action: action.action(), signatures: Vec::new() }
     }
 
@@ -64,8 +69,13 @@ impl MultiSig {
     /// [`UserAction::multi_sig_typed`] under [`Domain::user_signed`], not
     /// [`MultiSig::payload_digest`]. The outer signer signs at the action's own nonce, with no vault.
     #[must_use]
-    pub fn user_signed(user: Address, outer_signer: Address, action: &impl UserAction, network: Network) -> Self {
-        MultiSig { user, outer_signer, action: action.action(network), signatures: Vec::new() }
+    pub fn user_signed(
+        user: Address,
+        outer_signer: Address,
+        action: &(impl UserAction + ?Sized),
+        network: Network,
+    ) -> Self {
+        MultiSig { user, outer_signer, action: action.multi_sig_action(network), signatures: Vec::new() }
     }
 
     /// With the signatures collected, in the order they are posted.

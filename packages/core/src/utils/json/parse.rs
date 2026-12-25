@@ -1,6 +1,8 @@
 //! Reading JSON text: keys kept in the order written, numbers kept as written, and a mistake placed
 //! by line and column.
 
+use std::collections::HashSet;
+
 use crate::utils::json::Json;
 use serde::{Deserialize, Deserializer, de};
 use serde_json::value::RawValue;
@@ -44,6 +46,9 @@ impl Json {
 /// Nesting deeper than this is refused rather than followed off the stack.
 const DEEPEST: usize = 128;
 
+/// How many keys of an object are compared one by one before a set takes over.
+const MANY: usize = 32;
+
 struct Reader<'a> {
     text: &'a [u8],
     at: usize,
@@ -52,7 +57,12 @@ struct Reader<'a> {
 
 impl Reader<'_> {
     fn fail(&self, message: &str) -> BadJson {
-        let before = self.source.get(..self.at).unwrap_or(self.source);
+        // A bad escape of a letter past ASCII stops inside that letter; its place is where it starts.
+        let mut at = self.at.min(self.source.len());
+        while !self.source.is_char_boundary(at) {
+            at -= 1;
+        }
+        let before = &self.source[..at];
         let line = before.matches('\n').count() + 1;
         let column = before.rsplit('\n').next().map_or(0, |tail| tail.chars().count()) + 1;
         BadJson { line, column, message: message.to_owned() }
@@ -121,6 +131,9 @@ impl Reader<'_> {
     fn object(&mut self, depth: usize) -> Result<Json, BadJson> {
         self.at += 1;
         let mut entries: Vec<(String, Json)> = Vec::new();
+        // Past a few keys they are looked up in a set, so a large object is not read in the square
+        // of its size.
+        let mut seen: HashSet<String> = HashSet::new();
         self.space();
         if self.peek() == Some(b'}') {
             self.at += 1;
@@ -132,7 +145,14 @@ impl Reader<'_> {
                 return Err(self.fail("expected a key in quotes"));
             }
             let key = self.string()?;
-            if entries.iter().any(|(seen, _)| *seen == key) {
+            if entries.len() == MANY {
+                seen.extend(entries.iter().map(|(name, _)| name.clone()));
+            }
+            let repeated = match entries.len() < MANY {
+                true => entries.iter().any(|(name, _)| *name == key),
+                false => !seen.insert(key.clone()),
+            };
+            if repeated {
                 return Err(self.fail(&format!("the key {key:?} is written twice")));
             }
             self.space();
@@ -249,7 +269,11 @@ impl Reader<'_> {
     }
 
     fn four(&mut self) -> Result<u32, BadJson> {
-        let digits = self.source.get(self.at..self.at + 4).ok_or_else(|| self.fail("\\u needs four hex digits"))?;
+        let digits = self
+            .source
+            .get(self.at..self.at + 4)
+            .filter(|digits| digits.bytes().all(|byte| byte.is_ascii_hexdigit()))
+            .ok_or_else(|| self.fail("\\u needs four hex digits"))?;
         let value = u32::from_str_radix(digits, 16).map_err(|_| self.fail("\\u needs four hex digits"))?;
         self.at += 4;
         Ok(value)

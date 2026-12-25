@@ -1,9 +1,9 @@
 //! Signing and recovery through k256, pure Rust: every build without the native `secp256k1`
 //! feature, and wasm always.
 
-use k256::ecdsa::{SigningKey, VerifyingKey};
+use k256::ecdsa::{RecoveryId, Signature as CurveSignature, SigningKey, VerifyingKey};
 
-use crate::account::keys::curve::{address_of, read, sign_with_k256};
+use crate::account::keys::curve::{address_of, read, signature_of};
 use crate::account::keys::signer::{SignError, Signature};
 use crate::utils::address::Address;
 
@@ -17,7 +17,10 @@ impl Key {
 
     /// RFC 6979, low-s.
     pub(crate) fn sign(&self, key: &SigningKey, digest: &[u8; 32]) -> Result<Signature, SignError> {
-        Ok(sign_with_k256(key, digest))
+        let (signature, recovery_id): (CurveSignature, RecoveryId) = key.sign_prehash_recoverable(digest);
+        let mut compact = [0u8; 64];
+        compact.copy_from_slice(&signature.to_bytes());
+        Ok(signature_of(&compact, recovery_id.to_byte()))
     }
 }
 
