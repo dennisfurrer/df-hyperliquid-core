@@ -2,7 +2,9 @@
 
 All notable changes to df-hyperliquid-core. Versions follow [semantic versioning](https://semver.org) from 0.1.0.
 
-## Unreleased
+## 1.1.1
+
+No code changes to the crate.
 
 - The crates.io description and the README say that the pure-Rust default signs faster than the other Rust SDKs benchmarked, instead of level with the fastest of them. The figures are those of 1.1.0's results file, `bench/results/2026-12-26-021427-apple-m5-max`.
 - `bench/README.md`: every table is from that run. Its detailed tables were still those of 2026-11-28.
