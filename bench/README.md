@@ -251,12 +251,14 @@ results will include it.
 - Code generation changes some signing rows. `--profile both` measures every Rust row twice: with
   cargo's default release profile (16 codegen units), which is what a user's
   `cargo build --release` gives and what the main columns show, and with `release-lto` (fat
-  link-time optimization, one codegen unit). In `2026-12-09-170050-apple-m5-max`, hash + sign took 24.1 and
-  23.6 us for df-hyperliquid-core, 26.0 and 23.8 us for hyperliquid_rust_sdk, and 35.2 and 32.8 us
-  for hypersdk; hyperliquid-sdk-rs and quicknode-hyperliquid-sdk moved the same way. The order of
-  the rows did not change. In earlier runs hyperliquid_rust_sdk moved between 24.5 and 31 us
-  across builds of its harness that changed only untimed code, so a signing difference of a few
-  microseconds between k256-based rows is within what code generation alone can change.
+  link-time optimization, one codegen unit). In `2026-12-26-021427-apple-m5-max`, hash + sign took
+  17.2 and 16.9 us for df-hyperliquid-core, 26.0 and 23.7 us for hyperliquid_rust_sdk, and 33.7 and
+  32.2 us for hypersdk; hyperliquid-sdk-rs and quicknode-hyperliquid-sdk moved the same way as
+  hypersdk. In earlier runs hyperliquid_rust_sdk moved between 24.5 and 31 us across builds of its
+  harness that changed only untimed code. Across builds and memory layouts of the same code,
+  df-hyperliquid-core took between 24.1 and 26.3 us at version 1.0.0 and between 16.2 and 17.5 us at
+  version 1.1.0. So a signing difference of a few microseconds between k256-based rows is within
+  what code generation alone can change.
 
 ## Method
 
@@ -287,37 +289,37 @@ own folders (every Rust build uses `--locked`), @nktkas/hyperliquid 0.33.3 and v
 
 ## Results
 
-From `results/2026-12-09-170050-apple-m5-max.json` (also `.md` and `.pdf`), one
+From `results/2026-12-26-021427-apple-m5-max.json` (also `.md` and `.pdf`), one
 `just bench-compare --network --profile both` run on an Apple M5 Max on mains power, in automatic
-energy mode, against seven other SDKs, at version 1.0.0 (commit 7b66aac). It took 30.9 minutes.
+energy mode, against seven other SDKs, at version 1.1.0 (commit 81b06ea). It took 23.4 minutes.
 
-- Websocket parsing: df-hyperliquid-core read the recorded frames 2.4 times as fast as hypersdk,
-  the next fastest, and 3.4 times as fast as hyperliquid-sdk-rs with simd-json, with the lowest
-  p99 per frame and the fewest allocations of the rows whose runtime counts them. With
-  `release-lto` the gap to hypersdk was 2.6 times. No competitor was faster on any parse figure
-  under either profile.
-- Signing with the default build (k256): go-hyperliquid was faster than df-hyperliquid-core,
-  15.6 us against 24.1 us for hash + sign, because go-ethereum signs through libsecp256k1.
-  hyperliquid_rust_sdk was level with df-hyperliquid-core (26.0 us against 24.1 us for
-  hash + sign, 27.0 us against 25.9 us for build + sign + body; 23.8 against 23.6 us with
-  `release-lto`). hypersdk, hyperliquid-sdk-rs and quicknode-hyperliquid-sdk took 34.9 to
-  35.6 us, so df-hyperliquid-core signed about 1.45 times as fast as each of them.
-- Signing with the `secp256k1` feature: df-hyperliquid-core was the fastest row, 12.0 us against
+- Websocket parsing: df-hyperliquid-core read the recorded frames 2.4 times as fast as hypersdk, the
+  next fastest, and 3.4 times as fast as hyperliquid-sdk-rs with simd-json, with the lowest p99 per
+  frame and the fewest allocations of the rows whose runtime counts them. With `release-lto` the gap
+  to hypersdk was 2.7 times. No competitor was faster on any parse figure under either profile.
+- Signing with the default build (k256): df-hyperliquid-core was the fastest of the SDKs that do not
+  sign through C, 17.2 us against hyperliquid_rust_sdk's 26.0 us for hash + sign (18.6 us against
+  27.0 us for build + sign + body; 16.9 against 23.7 us with `release-lto`). hypersdk,
+  hyperliquid-sdk-rs and quicknode-hyperliquid-sdk took 33.7 to 35.8 us, about twice as long.
+  go-hyperliquid was faster, 15.6 us, because go-ethereum signs through libsecp256k1.
+- Signing with the `secp256k1` feature: df-hyperliquid-core was the fastest row, 12.4 us against
   go-hyperliquid's 15.6 us, under both profiles.
 - Round trips and the live websocket were level for the SDKs that talk to the venue directly.
-  quicknode-hyperliquid-sdk's round trips go through QuickNode's service and took longer; its
-  live row needs a QuickNode endpoint and was left out (see its fairness notes).
-  hyperliquid-sdk-rs and hyperliquid_rust_sdk got 6 normal books in 60 s because they cannot ask
-  for the fast book.
-- Against the 0.2.6 run of 2026-11-28 (`2026-11-28-001007-apple-m5-max`), the offline medians
-  of every row moved by 7% or less and the order of the rows is the same. The round trips were 20
-  to 30% shorter for every SDK alike, which is the network on the day, not the code.
+  quicknode-hyperliquid-sdk's round trips go through QuickNode's service and took longer; its live
+  row needs a QuickNode endpoint and was left out (see its fairness notes). hyperliquid-sdk-rs and
+  hyperliquid_rust_sdk got 4 normal books in 60 s because they cannot ask for the fast book.
+- Against the 1.0.0 run of 2026-12-09 (`2026-12-09-170050-apple-m5-max`), hash + sign with the
+  default build took 17.2 us instead of 24.1 us, and recovering a signer 29.4 us instead of 81.2 us,
+  on k256 0.14. With `secp256k1` a signature took 12.4 us instead of 12.0 us, because the stack that
+  signing used is now overwritten after each one. The other SDKs' signing medians, and every SDK's
+  parse rate over all frames, moved by 5% or less. The changelog's 25.9 us for 1.0.0 is from another
+  build of the same code, timed beside 1.1.0 on 2026-12-25.
 
 These are Apple silicon figures; see Platform effects.
 
 Machine: Apple M5 Max, 18 cores, 128 GB, macOS 26.5.2, aarch64  
-Versions: df-hyperliquid-core 1.0.0 (commit 7b66aac), hypersdk 0.3.1, hyperliquid-sdk-rs 0.1.2, quicknode-hyperliquid-sdk 0.1.9, hyperliquid_rust_sdk 0.6.0, @nktkas/hyperliquid 0.33.3, go-hyperliquid 0.47.3, hyperliquid-python-sdk 0.24.0; rustc 1.94.1 (e408947bf 2026-03-25)  
-Run: compare, offline and network, 5 runs per row with the median run reported, started 2026-12-09T17:00:50Z  
+Versions: df-hyperliquid-core 1.1.0 (commit 81b06ea), hypersdk 0.3.1, hyperliquid-sdk-rs 0.1.2, quicknode-hyperliquid-sdk 0.1.9, hyperliquid_rust_sdk 0.6.0, @nktkas/hyperliquid 0.33.3, go-hyperliquid 0.47.3, hyperliquid-python-sdk 0.24.0; rustc 1.94.1 (e408947bf 2026-03-25)  
+Run: compare, offline and network, 5 runs per row with the median run reported, started 2026-12-26T02:14:27Z  
 Rust build profiles: release (cargo's default release profile) in the main columns, release-lto (fat link-time optimization, one codegen unit) in the columns marked release-lto  
 Go build: cgo on; go-ethereum signs with libsecp256k1 (C) through cgo, go-ethereum crypto/secp256k1  
 Power: AC Power, automatic mode  
@@ -326,22 +328,22 @@ Power: AC Power, automatic mode
 
 | SDK | hash + sign median (us) | hash + sign p99 (us) | build + sign + body median (us) | parse all frames/s | parse p99 per frame (ns) | allocations per frame | info round trip median (ms) | exchange round trip median (ms) | live frame age median (ms) |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| df-hyperliquid-core, release | 24.1 | 27.9 | 25.9 | 1,141,023 | 3,250 | 4.7 | 265.8 | 301.2 | 365.0 |
-| df-hyperliquid-core, release-lto | 23.6 | 26.5 | 24.9 | 1,250,720 | 2,709 | 4.7 | - | - | - |
-| df-hyperliquid-core + secp256k1, release | 12.0 | 13.9 | 13.5 | - | - | - | - | - | - |
-| df-hyperliquid-core + secp256k1, release-lto | 12.0 | 12.2 | 13.2 | - | - | - | - | - | - |
-| hypersdk, release | 35.2 | 38.5 | 35.8 | 468,173 | 4,750 | 7.7 | 266.9 | 272.2 | 352.0 |
-| hypersdk, release-lto | 32.8 | 34.0 | 33.3 | 472,875 | 4,625 | 7.7 | - | - | - |
-| hyperliquid-sdk-rs, release | 35.6 | 39.2 | 37.2 | 334,548 | 5,958 | 85.1 | 251.9 | 280.1 | 369.0 |
-| hyperliquid-sdk-rs, release-lto | 33.3 | 48.6 | 34.8 | 347,873 | 5,791 | 85.1 | - | - | - |
-| quicknode-hyperliquid-sdk, release | 34.9 | 38.2 | 36.6 | 201,691 | 17,167 | 182.0 | 600.1 | 1086.5 | - |
-| quicknode-hyperliquid-sdk, release-lto | 32.7 | 36.0 | 34.5 | 218,777 | 10,375 | 182.0 | - | - | - |
-| hyperliquid_rust_sdk, release | 26.0 | 27.2 | 27.0 | 296,904 | 6,875 | 81.6 | 261.2 | 264.5 | 379.0 |
-| hyperliquid_rust_sdk, release-lto | 23.8 | 27.7 | 24.8 | 305,166 | 6,917 | 81.6 | - | - | - |
-| @nktkas/hyperliquid | 174.2 | 274.5 | 173.8 | 284,684 | 7,208 | - | 254.5 | 272.9 | 349.0 |
-| go-hyperliquid | 15.6 | 18.7 | 16.8 | 71,175 | 50,417 | 29.6 | 252.8 | 279.1 | 345.0 |
-| hyperliquid-python-sdk | 2059.6 | 2312.4 | 2077.3 | 224,715 | 10,125 | - | 270.7 | 285.0 | 363.0 |
-| hyperliquid-python-sdk + coincurve | 125.2 | 168.8 | 130.1 | - | - | - | - | - | - |
+| df-hyperliquid-core, release | 17.2 | 18.0 | 18.6 | 1,132,539 | 2,833 | 4.7 | 271.6 | 282.7 | 338.0 |
+| df-hyperliquid-core, release-lto | 16.9 | 18.2 | 18.2 | 1,275,916 | 2,708 | 4.7 | - | - | - |
+| df-hyperliquid-core + secp256k1, release | 12.4 | 13.0 | 14.0 | - | - | - | - | - | - |
+| df-hyperliquid-core + secp256k1, release-lto | 12.4 | 13.2 | 13.7 | - | - | - | - | - | - |
+| hypersdk, release | 33.7 | 36.3 | 34.2 | 469,438 | 4,750 | 7.7 | 266.1 | 282.8 | 327.0 |
+| hypersdk, release-lto | 32.2 | 34.0 | 32.7 | 469,687 | 4,500 | 7.7 | - | - | - |
+| hyperliquid-sdk-rs, release | 35.8 | 40.1 | 37.5 | 328,975 | 6,292 | 85.1 | 270.8 | 278.8 | 325.0 |
+| hyperliquid-sdk-rs, release-lto | 33.2 | 37.1 | 34.7 | 337,378 | 6,250 | 85.1 | - | - | - |
+| quicknode-hyperliquid-sdk, release | 35.2 | 48.6 | 37.0 | 201,539 | 11,084 | 182.0 | 569.8 | 1079.2 | - |
+| quicknode-hyperliquid-sdk, release-lto | 32.7 | 34.7 | 34.5 | 212,508 | 10,833 | 182.0 | - | - | - |
+| hyperliquid_rust_sdk, release | 26.0 | 27.1 | 27.0 | 298,786 | 6,709 | 81.6 | 265.1 | 277.7 | 345.0 |
+| hyperliquid_rust_sdk, release-lto | 23.7 | 25.0 | 24.7 | 315,938 | 6,250 | 81.6 | - | - | - |
+| @nktkas/hyperliquid | 175.9 | 271.6 | 178.0 | 284,213 | 10,125 | - | 280.7 | 283.4 | 350.0 |
+| go-hyperliquid | 15.6 | 18.6 | 17.1 | 73,327 | 48,542 | 29.6 | 274.9 | 283.4 | 319.0 |
+| hyperliquid-python-sdk | 2049.4 | 2485.8 | 2067.8 | 219,176 | 11,042 | - | 278.4 | 285.4 | 338.0 |
+| hyperliquid-python-sdk + coincurve | 125.1 | 152.9 | 132.1 | - | - | - | - | - | - |
 
 The tables below have every percentile, the notes on each test and the reasons for each `-`. quicknode-hyperliquid-sdk's round trips go through QuickNode's own service, not straight to the venue, so they are not comparable with the other rows.
 
@@ -349,16 +351,16 @@ The tables below have every percentile, the notes on each test and the reasons f
 
 | SDK | hash + sign median (us) | p99 (us) | build + sign + body median (us) | p99 (us) | hash + sign median, release-lto (us) | build + sign + body median, release-lto (us) |
 |---|---:|---:|---:|---:|---:|---:|
-| df-hyperliquid-core | 23.8 | 26.7 | 25.6 | 28.7 | 22.2 | 23.5 |
-| df-hyperliquid-core + secp256k1 | **11.3** | 15.1 | 12.6 | 16.8 | 11.3 | 12.7 |
-| hypersdk | 33.1 | 38.3 | 33.5 | 36.6 | 30.9 | 31.3 |
-| hyperliquid-sdk-rs | 33.5 | 42.8 | 35.0 | 44.0 | 31.3 | 32.7 |
-| quicknode-hyperliquid-sdk | 33.0 | 36.4 | 34.8 | 43.8 | 31.0 | 32.5 |
-| hyperliquid_rust_sdk | 24.5 | 27.3 | 25.4 | 27.9 | 22.5 | 24.9 |
-| @nktkas/hyperliquid | 169.6 | 274.3 | 171.3 | 273.8 | - | - |
-| go-hyperliquid | 15.2 | 18.6 | 16.8 | 20.6 | - | - |
-| hyperliquid-python-sdk | 1995.8 | 2063.5 | 2019.9 | 2175.8 | - | - |
-| hyperliquid-python-sdk + coincurve | 119.4 | 146.3 | 126.5 | 153.9 | - | - |
+| df-hyperliquid-core | 17.2 | 18.0 | 18.6 | 19.6 | 16.9 | 18.2 |
+| df-hyperliquid-core + secp256k1 | **12.4** | 13.0 | 14.0 | 14.8 | 12.4 | 13.7 |
+| hypersdk | 33.7 | 36.3 | 34.2 | 38.0 | 32.2 | 32.7 |
+| hyperliquid-sdk-rs | 35.8 | 40.1 | 37.5 | 40.9 | 33.2 | 34.7 |
+| quicknode-hyperliquid-sdk | 35.2 | 48.6 | 37.0 | 48.6 | 32.7 | 34.5 |
+| hyperliquid_rust_sdk | 26.0 | 27.1 | 27.0 | 28.6 | 23.7 | 24.7 |
+| @nktkas/hyperliquid | 175.9 | 271.6 | 178.0 | 274.9 | - | - |
+| go-hyperliquid | 15.6 | 18.6 | 17.1 | 21.0 | - | - |
+| hyperliquid-python-sdk | 2049.4 | 2485.8 | 2067.8 | 2382.0 | - | - |
+| hyperliquid-python-sdk + coincurve | 125.1 | 152.9 | 132.1 | 164.9 | - | - |
 
 Same signature from every row: yes. hyperliquid-sdk-rs signs through private code, which its harness copies; the copy made the same bytes as the SDK's own order call. hyperliquid_rust_sdk signs through private code, which its harness copies; the copy made the same bytes as the SDK's own order call. hypersdk's sign_sync takes the action by value, so its timed call signs a clone; the clone alone takes 41 ns at the median.
 
@@ -366,8 +368,8 @@ Same signature from every row: yes. hyperliquid-sdk-rs signs through private cod
 
 | SDK | median (us) | p99 (us) | median, release-lto (us) |
 |---|---:|---:|---:|
-| df-hyperliquid-core | 76.2 | 89.1 | 67.3 |
-| df-hyperliquid-core + secp256k1 | **13.9** | 17.7 | 13.9 |
+| df-hyperliquid-core | 29.4 | 30.5 | 28.6 |
+| df-hyperliquid-core + secp256k1 | **14.9** | 17.6 | 14.8 |
 
 Client::send recovers a wallet's signature before posting; a local key's is not recovered in a release build.
 
@@ -375,14 +377,14 @@ Client::send recovers a wallet's signature before posting; a local key's is not 
 
 | SDK | all frames/s | l2Book frames/s | trades frames/s | p99 per frame (ns) | allocations per frame | not read | all frames/s, release-lto |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| df-hyperliquid-core | **1,181,464** | 850,861 | 2,012,997 | 3,125 | 4.7 | 0 | 1,277,827 |
-| hypersdk | 481,312 | 301,944 | 1,302,955 | 4,500 | 7.7 | 0 | 476,893 |
-| hyperliquid-sdk-rs | 347,538 | 222,589 | 888,477 | 5,750 | 85.1 | 0 | 349,305 |
-| quicknode-hyperliquid-sdk | 202,720 | 125,692 | 527,935 | 11,542 | 182.0 | 0 | 216,092 |
-| hyperliquid_rust_sdk | 299,969 | 184,910 | 870,835 | 6,584 | 81.6 | 0 | 326,548 |
-| @nktkas/hyperliquid | 290,177 | 174,732 | 851,203 | 7,250 | - | 0 | - |
-| go-hyperliquid | 75,252 | 51,123 | 139,684 | 48,500 | 29.6 | 0 | - |
-| hyperliquid-python-sdk | 224,195 | 145,189 | 475,271 | 10,208 | - | 0 | - |
+| df-hyperliquid-core | **1,132,539** | 813,421 | 1,927,858 | 2,833 | 4.7 | 0 | 1,275,916 |
+| hypersdk | 469,438 | 292,749 | 1,255,532 | 4,750 | 7.7 | 0 | 469,687 |
+| hyperliquid-sdk-rs | 328,975 | 208,158 | 812,571 | 6,292 | 85.1 | 0 | 337,378 |
+| quicknode-hyperliquid-sdk | 201,539 | 128,092 | 536,538 | 11,084 | 182.0 | 0 | 212,508 |
+| hyperliquid_rust_sdk | 298,786 | 184,292 | 872,338 | 6,709 | 81.6 | 0 | 315,938 |
+| @nktkas/hyperliquid | 284,213 | 173,175 | 837,031 | 10,125 | - | 0 | - |
+| go-hyperliquid | 73,327 | 48,765 | 131,606 | 48,542 | 29.6 | 0 | - |
+| hyperliquid-python-sdk | 219,176 | 144,778 | 455,834 | 11,042 | - | 0 | - |
 
 What each row reads a frame into: df-hyperliquid-core: typed values with exact decimals; hypersdk: typed values with exact decimals; hyperliquid-sdk-rs: typed values with strings, with simd-json; quicknode-hyperliquid-sdk: an untyped serde_json::Value; hyperliquid_rust_sdk: typed values with strings; @nktkas/hyperliquid: JSON.parse objects, dispatched as events; go-hyperliquid: typed values with float64 book levels; hyperliquid-python-sdk: dicts of strings. Allocations are counted where the runtime can count them.
 
@@ -390,14 +392,14 @@ What each row reads a frame into: df-hyperliquid-core: typed values with exact d
 
 | SDK | median (ms) | p90 (ms) | p99 (ms) | failed |
 |---|---:|---:|---:|---:|
-| df-hyperliquid-core | 345.2 | 454.3 | 518.2 | 0 |
-| hypersdk | 330.2 | 462.4 | 623.6 | 0 |
-| hyperliquid-sdk-rs | 313.6 | 416.3 | 496.7 | 0 |
-| quicknode-hyperliquid-sdk, via QuickNode | 719.2 | 928.7 | 1188.9 | 0 |
-| hyperliquid_rust_sdk | 322.8 | 452.9 | 633.2 | 0 |
-| @nktkas/hyperliquid | 346.0 | 464.6 | 656.2 | 0 |
-| go-hyperliquid | 345.6 | 467.2 | 611.4 | 0 |
-| hyperliquid-python-sdk | 341.3 | 509.9 | 570.7 | 0 |
+| df-hyperliquid-core | 271.6 | 357.5 | 615.9 | 0 |
+| hypersdk | 266.1 | 305.2 | 407.1 | 0 |
+| hyperliquid-sdk-rs | 270.8 | 347.0 | 403.9 | 0 |
+| quicknode-hyperliquid-sdk, via QuickNode | 569.8 | 771.1 | 818.8 | 0 |
+| hyperliquid_rust_sdk | 265.1 | 324.2 | 462.2 | 0 |
+| @nktkas/hyperliquid | 280.7 | 337.5 | 470.4 | 0 |
+| go-hyperliquid | 274.9 | 360.0 | 488.9 | 0 |
+| hyperliquid-python-sdk | 278.4 | 344.6 | 428.2 | 0 |
 
 Almost all of a round trip is the network and the venue, so these show parity, not a ranking. quicknode-hyperliquid-sdk, via QuickNode: its requests go through QuickNode's own service: its worker at send.hyperliquidapi.com, or the QuickNode endpoint when one is set, not to the venue's API directly, so its row measures a different path and is not ranked with the others.
 
@@ -405,14 +407,14 @@ Almost all of a round trip is the network and the venue, so these show parity, n
 
 | SDK | median (ms) | p90 (ms) | p99 (ms) | failed |
 |---|---:|---:|---:|---:|
-| df-hyperliquid-core | 375.4 | 462.4 | 671.4 | 0 |
-| hypersdk | 334.7 | 453.3 | 640.2 | 0 |
-| hyperliquid-sdk-rs | 357.6 | 510.9 | 587.4 | 0 |
-| quicknode-hyperliquid-sdk, via QuickNode | 1133.9 | 1430.1 | 1661.7 | 0 |
-| hyperliquid_rust_sdk | 338.3 | 417.8 | 576.0 | 0 |
-| @nktkas/hyperliquid | 359.2 | 458.5 | 568.3 | 0 |
-| go-hyperliquid | 352.7 | 455.3 | 550.3 | 0 |
-| hyperliquid-python-sdk | 366.4 | 500.6 | 610.5 | 0 |
+| df-hyperliquid-core | 282.7 | 401.9 | 477.0 | 0 |
+| hypersdk | 282.8 | 354.2 | 519.2 | 0 |
+| hyperliquid-sdk-rs | 278.8 | 343.5 | 418.0 | 0 |
+| quicknode-hyperliquid-sdk, via QuickNode | 1079.2 | 1271.4 | 1368.1 | 0 |
+| hyperliquid_rust_sdk | 277.7 | 383.6 | 580.6 | 0 |
+| @nktkas/hyperliquid | 283.4 | 349.7 | 469.8 | 0 |
+| go-hyperliquid | 283.4 | 355.8 | 503.7 | 0 |
+| hyperliquid-python-sdk | 285.4 | 359.8 | 439.7 | 0 |
 
 Almost all of a round trip is the network and the venue, so these show parity, not a ranking. quicknode-hyperliquid-sdk, via QuickNode: its requests go through QuickNode's own service: its worker at send.hyperliquidapi.com, or the QuickNode endpoint when one is set, not to the venue's API directly, so its row measures a different path and is not ranked with the others.
 
@@ -420,13 +422,13 @@ Almost all of a round trip is the network and the venue, so these show parity, n
 
 | SDK | l2Book | bbo | trades frames | not read | age median (ms) | age p99 (ms) |
 |---|---:|---:|---:|---:|---:|---:|
-| df-hyperliquid-core | 111 | 335 | 71 | 0 | 299 | 531 |
-| hypersdk | 111 | 336 | 71 | 0 | 294 | 548 |
-| hyperliquid-sdk-rs | 6 | 334 | 71 | - | 308 | 546 |
-| hyperliquid_rust_sdk | 6 | - | 71 | 0 | 287 | 562 |
-| @nktkas/hyperliquid | 111 | 333 | 71 | - | 330 | 579 |
-| go-hyperliquid | 111 | 335 | 71 | - | 288 | 531 |
-| hyperliquid-python-sdk | 110 | 334 | 71 | - | 311 | 561 |
+| df-hyperliquid-core | 108 | 242 | 53 | 0 | 338 | 516 |
+| hypersdk | 108 | 241 | 53 | 0 | 327 | 511 |
+| hyperliquid-sdk-rs | 4 | 241 | 53 | - | 325 | 537 |
+| hyperliquid_rust_sdk | 4 | - | 53 | 0 | 345 | 596 |
+| @nktkas/hyperliquid | 108 | 240 | 54 | - | 350 | 581 |
+| go-hyperliquid | 108 | 242 | 53 | - | 319 | 468 |
+| hyperliquid-python-sdk | 109 | 242 | 54 | - | 338 | 570 |
 | quicknode-hyperliquid-sdk | n/a | n/a | n/a | n/a | n/a | n/a |
 
 Age is the local clock minus the venue's timestamp; it compares the SDKs with each other. hyperliquid-sdk-rs, hyperliquid_rust_sdk have no fast l2Book option, so they get the normal book, sent less often. hyperliquid_rust_sdk has no bbo subscription. quicknode-hyperliquid-sdk: not applicable, its Stream needs a QuickNode endpoint, and none was set (QUICKNODE_ENDPOINT); it is left out of the age columns.

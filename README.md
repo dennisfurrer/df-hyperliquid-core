@@ -14,7 +14,7 @@
 [![license](https://img.shields.io/crates/l/df-hyperliquid-core.svg)](#license)
 [![check](https://github.com/dennisfurrer/df-hyperliquid-core/actions/workflows/check.yml/badge.svg)](https://github.com/dennisfurrer/df-hyperliquid-core/actions/workflows/check.yml)
 
-Rust SDK for [Hyperliquid](https://hyperliquid.xyz): markets, trading, transfers, earn, validators and deploys (spot, HIP-3 and HIP-4) in one crate, with full parity with the Hyperliquid API docs, exact decimals, the fastest websocket parsing of the SDKs benchmarked, the fastest signing of them with the optional `secp256k1` feature (on the same C library go-hyperliquid uses), a pure-Rust default level with the fastest other Rust SDK, native or wasm transports, and Dwellir's gRPC market streams on native targets and Cloudflare Workers.
+Rust SDK for [Hyperliquid](https://hyperliquid.xyz): markets, trading, transfers, earn, validators and deploys (spot, HIP-3 and HIP-4) in one crate, with full parity with the Hyperliquid API docs, exact decimals, the fastest websocket parsing of the SDKs benchmarked, the fastest signing of them with the optional `secp256k1` feature (on the same C library go-hyperliquid uses), a pure-Rust default that signs faster than the other Rust SDKs benchmarked, native or wasm transports, and Dwellir's gRPC market streams on native targets and Cloudflare Workers.
 
 Project page: [dfurrer.com/products/df-hyperliquid-core](https://dfurrer.com/products/df-hyperliquid-core). For how Hyperliquid itself works (HyperCore, the HyperEVM, perps, outcome markets, signing, rate limits), see [HyperBooks](https://hyperbooks.xyz), the Hyperliquid documentation by the same author, and its [list of Hyperliquid SDKs and developer tools](https://hyperbooks.xyz/start/developer-tools/).
 
@@ -205,7 +205,7 @@ How the signed actions are checked:
 
 ## Benchmarks
 
-In the repository's own benchmarks of version 1.0.0 on an Apple M5 Max, against hypersdk, hyperliquid-sdk-rs, quicknode-hyperliquid-sdk, hyperliquid_rust_sdk (the official Rust SDK), @nktkas/hyperliquid, go-hyperliquid and the official Python SDK, df-hyperliquid-core parsed recorded mainnet websocket frames 2.4 times as fast as the next fastest (hypersdk), with the lowest p99 per frame and the fewest allocations, both with cargo's default release profile and with fat LTO. Fastest signing of the SDKs measured with the optional `secp256k1` feature, on the same C library go-hyperliquid uses: 12.0 us against go-hyperliquid's 15.6 us. The pure-Rust default is level with the fastest other Rust SDK: 24.1 us against hyperliquid_rust_sdk's 26.0 us (23.6 against 23.8 us with fat LTO), with hypersdk, hyperliquid-sdk-rs and quicknode-hyperliquid-sdk at about 35 us. Round trips to the venue are about the same for every SDK that talks to it directly, because the network takes almost all of the time. To run them yourself, offline and without a key:
+In the repository's own benchmarks of version 1.1.0 on an Apple M5 Max, against hypersdk, hyperliquid-sdk-rs, quicknode-hyperliquid-sdk, hyperliquid_rust_sdk (the official Rust SDK), @nktkas/hyperliquid, go-hyperliquid and the official Python SDK, df-hyperliquid-core parsed recorded mainnet websocket frames 2.4 times as fast as the next fastest (hypersdk), with the lowest p99 per frame and the fewest allocations, both with cargo's default release profile and with fat LTO. Fastest signing of the SDKs measured with the optional `secp256k1` feature, on the same C library go-hyperliquid uses: 12.4 us against go-hyperliquid's 15.6 us. The pure-Rust default signs faster than the other Rust SDKs: 17.2 us against hyperliquid_rust_sdk's 26.0 us (16.9 against 23.7 us with fat LTO), with hypersdk, hyperliquid-sdk-rs and quicknode-hyperliquid-sdk at 34 to 36 us. Round trips to the venue are about the same for every SDK that talks to it directly, because the network takes almost all of the time. To run them yourself, offline and without a key:
 
 ```sh
 just bench-compare
@@ -213,16 +213,16 @@ just bench-compare
 
 | Measurement | df-hyperliquid-core | Fastest other SDK |
 |---|---|---|
-| Hash and sign one BTC order, median | 24.1 us (12.0 us with `secp256k1`) | go-hyperliquid 15.6 us |
-| Build, sign and serialize the order body, median | 25.9 us (13.5 us with `secp256k1`) | hyperliquid_rust_sdk 27.0 us, go-hyperliquid 16.8 us |
-| Websocket parse, recorded frames | 1,141,023 frames/s | hypersdk 468,173 frames/s |
-| Websocket parse, `l2Book` frames | 820,322 frames/s | hypersdk 293,915 frames/s |
-| Websocket parse, p99 of one frame | 3.3 us | hypersdk 4.8 us |
+| Hash and sign one BTC order, median | 17.2 us (12.4 us with `secp256k1`) | go-hyperliquid 15.6 us |
+| Build, sign and serialize the order body, median | 18.6 us (14.0 us with `secp256k1`) | hyperliquid_rust_sdk 27.0 us, go-hyperliquid 17.1 us |
+| Websocket parse, recorded frames | 1,132,539 frames/s | hypersdk 469,438 frames/s |
+| Websocket parse, `l2Book` frames | 813,421 frames/s | hypersdk 292,749 frames/s |
+| Websocket parse, p99 of one frame | 2.8 us | hypersdk 4.8 us |
 | Allocations per frame | 4.7 | hypersdk 7.7 |
-| Info round trip (`l2Book`), median | 265.8 ms | hyperliquid-sdk-rs 251.9 ms (network bound) |
-| Exchange round trip (refused order), median | 301.2 ms | hyperliquid_rust_sdk 264.5 ms (network bound) |
+| Info round trip (`l2Book`), median | 271.6 ms | hyperliquid_rust_sdk 265.1 ms (network bound) |
+| Exchange round trip (refused order), median | 282.7 ms | hyperliquid_rust_sdk 277.7 ms (network bound) |
 
-Measured on 2026-12-09 on mains power, version 1.0.0 (commit 7b66aac), each offline figure the median of 5 runs ([results](bench/results/2026-12-09-170050-apple-m5-max.md), [PDF](bench/results/2026-12-09-170050-apple-m5-max.pdf)). The results file starts with one table that has a row for every SDK and build. The round trips differ by less than the spread between requests and show parity, not a ranking. The method, fairness notes and how to submit your own results are in [bench/README.md](bench/README.md).
+Measured on 2026-12-26 on mains power, version 1.1.0 (commit 81b06ea), each offline figure the median of 5 runs ([results](bench/results/2026-12-26-021427-apple-m5-max.md), [PDF](bench/results/2026-12-26-021427-apple-m5-max.pdf)). The results file starts with one table that has a row for every SDK and build. The round trips differ by less than the spread between requests and show parity, not a ranking. The method, fairness notes and how to submit your own results are in [bench/README.md](bench/README.md).
 
 ## Tests
 
