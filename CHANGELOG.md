@@ -2,7 +2,7 @@
 
 All notable changes to df-hyperliquid-core. Versions follow [semantic versioning](https://semver.org) from 0.1.0.
 
-## Unreleased
+## 1.1.2
 
 No code changes to the crate.
 
