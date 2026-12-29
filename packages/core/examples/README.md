@@ -43,8 +43,13 @@ what it shows, the environment variables it reads and the command that runs it.
   under, checked before anything is sent.
 - Requotes only when a price moves a tick or more, as one `batchModify` keyed by client order id,
   sent over the websocket's `post` method rather than a new HTTP request.
+- Starts from the account's position in the coin, read from `clearinghouseState` before quoting,
+  and refuses to run if that read fails. The profit and loss count from the venue's mark at that
+  read.
 - Tracks the position and the profit and loss from the account's `userFills`, and drops a quote the
-  venue reports filled or cancelled on `orderUpdates`.
+  venue reports filled or cancelled on `orderUpdates`. The snapshot that opens each connection is
+  read too, so a fill made while the websocket was reconnecting is counted. Each fill is counted
+  once, by its trade and order id, and only when it is later than the position read.
 - Stops quoting the side that would add to the position at `HL_MAX_POSITION_USD`, and stops and
   cancels everything at a loss of `HL_MAX_LOSS_USD`.
 

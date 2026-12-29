@@ -2,6 +2,12 @@
 
 All notable changes to df-hyperliquid-core. Versions follow [semantic versioning](https://semver.org) from 0.1.0.
 
+## Unreleased
+
+No code changes to the crate.
+
+- `market_maker` example: with `HL_SEND=1` it reads the account's position in the coin from `clearinghouseState` before quoting, so the skew and the position limit count a position already held; before, it started at zero. It also reads the `userFills` snapshot that opens each connection, so a fill made while the websocket was reconnecting moves the position; before, every snapshot was skipped and such a fill was lost. Each fill is counted once, by its trade and order id.
+
 ## 1.1.1
 
 No code changes to the crate.

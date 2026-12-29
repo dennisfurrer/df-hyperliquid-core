@@ -1,11 +1,11 @@
-//! The position and the profit and loss, kept from the account's own fills: each fill moves the
-//! position by its size and the cash by its value and fee, so the profit at any mark is the cash
-//! plus the position valued at that mark.
+//! The position and the profit and loss, kept from the position held at the start and the
+//! account's own fills since: each fill moves the position by its size and the cash by its value
+//! and fee, so the profit at any mark is the cash plus the position valued at that mark.
 
 use df_hyperliquid_core::Dec;
 use df_hyperliquid_core::markets::Side;
 
-/// What the fills since the start add up to.
+/// The position held at the start and what the fills since add up to.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct Inventory {
     /// The position, in the base asset: positive long, negative short.
@@ -19,6 +19,12 @@ pub struct Inventory {
 }
 
 impl Inventory {
+    /// Starts from a position the account already holds, valued at `mark`, so the profit counts
+    /// from now: zero at `mark`. `None` when the arithmetic leaves the decimal range.
+    pub fn starting(position: Dec, mark: Dec) -> Option<Inventory> {
+        Some(Inventory { position, cash: position.checked_mul(mark)?.negate(), fees: Dec::ZERO, fills: 0 })
+    }
+
     /// Takes one fill: `side` as the account traded, at `px` for `sz`, paying `fee`. `None` when
     /// the arithmetic leaves the decimal range.
     pub fn fill(&mut self, side: Side, px: Dec, sz: Dec, fee: Dec) -> Option<()> {
@@ -71,5 +77,15 @@ mod tests {
         inventory.fill(Side::Sell, dec("91000"), dec("0.002"), Dec::ZERO).expect("sell");
         assert_eq!(inventory.pnl(dec("90000")), Some(dec("2")));
         assert_eq!(inventory.pnl(dec("92000")), Some(dec("-2")));
+    }
+
+    #[test]
+    fn a_starting_position_counts_from_its_mark() {
+        let mut inventory = Inventory::starting(dec("-0.002"), dec("91000")).expect("start");
+        assert_eq!(inventory.pnl(dec("91000")), Some(Dec::ZERO));
+        assert_eq!(inventory.pnl(dec("92000")), Some(dec("-2")));
+        inventory.fill(Side::Buy, dec("90000"), dec("0.002"), Dec::ZERO).expect("buy");
+        assert_eq!(inventory.position, Dec::ZERO);
+        assert_eq!(inventory.pnl(dec("95000")), Some(dec("2")));
     }
 }

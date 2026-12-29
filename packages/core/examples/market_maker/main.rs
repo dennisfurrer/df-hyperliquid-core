@@ -48,6 +48,14 @@
 //! program forgets those quotes, so it never modifies an order that is gone, and stops, or with
 //! `HL_REQUOTE_AFTER_SWITCH=1` says so and places new quotes.
 //!
+//! With `HL_SEND=1` the position starts from the account's own: it reads `clearinghouseState`
+//! before quoting, so the skew and the position limit count a position already held, and the
+//! profit and loss count from the venue's mark at that read. It refuses to run if that read
+//! fails. Fills come from `userFills`, whose first frame on each connection is a snapshot of the
+//! latest fills; the feed subscribes again after a reconnect, so a fill made while the socket was
+//! down arrives in that snapshot. Each fill is taken once, by its trade and order id, and only when
+//! it is later than the position read.
+//!
 //! When the venue answers "User or API Wallet 0x... does not exist", it prints the likely causes,
 //! every input of the hash and each stage of the signature, from the crate's `Breakdown`, with
 //! the address the signature recovers to beside the key's own. It never prints the key.
@@ -65,6 +73,7 @@
 
 mod book;
 mod cores;
+mod fills;
 mod inventory;
 mod quote;
 mod reads;
@@ -77,7 +86,7 @@ use std::env;
 use std::error::Error;
 use std::time::{Duration, Instant};
 
-use df_hyperliquid_core::account::{self, LocalKey, Signature};
+use df_hyperliquid_core::account::{self, LocalKey, Signature, clearinghouse_state};
 use df_hyperliquid_core::client::native::{Feed, Native, clock};
 use df_hyperliquid_core::client::{Accepted, ApiError, ExchangeResponse, exchange};
 use df_hyperliquid_core::live::{self, Answer, Event, FeedError, Frame, Post, Refused, Session, Subscription};
@@ -93,6 +102,7 @@ use df_hyperliquid_core::{Address, Client, Dec, Network};
 use zeroize::Zeroizing;
 
 use book::Source;
+use fills::SeenFills;
 use inventory::Inventory;
 use quote::{Level, Quotes, Settings};
 use safety::{Budget, SWITCH_AHEAD_MS, SWITCH_EVERY, Watchdog};
@@ -212,6 +222,8 @@ struct Maker {
     resting: HashMap<Side, Resting>,
     pending: HashMap<u64, Pending>,
     inventory: Inventory,
+    /// The fills the inventory has taken.
+    seen: SeenFills,
     budget: Budget,
     dog: Watchdog,
     stats: Stats,
@@ -319,6 +331,14 @@ async fn start(on_performance_cores: bool) -> Result<(), Failure> {
         }
     };
 
+    // The position already held, so the skew and the limit count it. Without orders sent no
+    // fills are read, and the position stays at zero.
+    let (inventory, seen) = if config.send {
+        starting_position(&config, account, &reader, &trader).await?
+    } else {
+        (Inventory::default(), SeenFills::default())
+    };
+
     let mut maker = Maker {
         budget: Budget { at_start, used: 0, base_gap: config.min_requote },
         dog: Watchdog { limit: config.watchdog, last_book: Instant::now() },
@@ -331,7 +351,8 @@ async fn start(on_performance_cores: bool) -> Result<(), Failure> {
         settings: None,
         resting: HashMap::new(),
         pending: HashMap::new(),
-        inventory: Inventory::default(),
+        inventory,
+        seen,
         stats: Stats::default(),
         last_requote: None,
         last_mid: None,
@@ -531,13 +552,25 @@ impl Maker {
                     );
                 }
             }
-            Frame::UserFills(fills) if !fills.is_snapshot => {
-                for fill in fills.fills.iter().filter(|fill| fill.coin == self.config.coin) {
+            // The snapshot that opens each connection is read too: after a reconnect it holds the
+            // fills made while the socket was down. A fill already taken, or one the starting
+            // position holds, is skipped.
+            Frame::UserFills(fills) => {
+                let coin = &self.config.coin;
+                let seen = &mut self.seen;
+                let mut new: Vec<_> = fills
+                    .fills
+                    .iter()
+                    .filter(|fill| &fill.coin == coin && seen.take(fill.tid, fill.oid, fill.time))
+                    .collect();
+                new.sort_by_key(|fill| fill.time);
+                for fill in new {
                     self.inventory
                         .fill(fill.side, fill.px, fill.sz, fill.fee)
                         .ok_or("the inventory left the decimal range")?;
                     println!(
-                        "fill: {} {} at {}, position {}",
+                        "fill{}: {} {} at {}, position {}",
+                        if fills.is_snapshot { " (from the snapshot after connecting)" } else { "" },
                         side_name(fill.side),
                         fill.sz,
                         fill.px,
@@ -951,6 +984,34 @@ impl Plan {
     fn is_empty(&self) -> bool {
         self.modify.is_empty() && self.place.is_empty() && self.cancel.is_empty()
     }
+}
+
+/// The account's position in the coin, valued at the venue's mark, and the fills it already holds.
+/// Fills at or before the read's time are in the position; later ones are taken from `userFills`.
+async fn starting_position(
+    config: &Config,
+    account: Address,
+    reader: &Client<Native>,
+    trader: &Client<Native, LocalKey>,
+) -> Result<(Inventory, SeenFills), Failure> {
+    let spent = || vec![reader.spent(), trader.spent()];
+    // Taken before the read, for when the venue leaves its time out: a fill in the read's own
+    // few milliseconds is then counted twice rather than missed, which overstates the position.
+    let asked = clock();
+    let state = reads::read("position", spent, || clearinghouse_state(reader, account, Dex::Main))
+        .await
+        .map_err(|error| format!("the starting position was not read ({error}); not quoting without it"))?;
+    let (position, mark) = match state.position(&config.coin) {
+        Some(position) => (position.szi, position.mark().ok_or("the position has no mark")?),
+        None => (Dec::ZERO, Dec::ZERO),
+    };
+    if position.is_zero() {
+        println!("starting position: none in {}", config.coin);
+    } else {
+        println!("starting position: {position} {} at the venue's mark {mark}; pnl counts from here", config.coin);
+    }
+    let inventory = Inventory::starting(position, mark).ok_or("the starting position left the decimal range")?;
+    Ok((inventory, SeenFills::new(state.time.unwrap_or(asked))))
 }
 
 fn print_unread(why: &str, error: &ApiError) {
