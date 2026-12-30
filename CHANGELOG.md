@@ -2,7 +2,7 @@
 
 All notable changes to df-hyperliquid-core. Versions follow [semantic versioning](https://semver.org) from 0.1.0.
 
-## Unreleased
+## 1.2.0-beta
 
 Nothing public is removed or renamed. A beta: the venue's `/core` is on testnet only, and its spec may change again, so what the `slh` feature adds may change before 1.2.0.
 

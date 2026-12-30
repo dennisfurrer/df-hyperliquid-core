@@ -134,7 +134,7 @@ gRPC calls in the crate, each read into the crate's own types:
 | `StreamL4Book` | `Call::l4_book(key, coin, mirror)` | `L4BookUpdate`: a snapshot of every resting order with its owner, then each block's changes as the node's JSON |
 
 ```toml
-df-hyperliquid-core = { version = "1.1.2", features = ["grpc"] }
+df-hyperliquid-core = { version = "1.2.0-beta", features = ["grpc"] }
 ```
 
 ```rust
