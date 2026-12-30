@@ -14,6 +14,9 @@ use crate::utils::json::Json;
 pub const INFO: &str = "/info";
 /// The path every signed action is posted to.
 pub const EXCHANGE: &str = "/exchange";
+/// The path an action signed for `/core` is posted to: every action of an address that has set an
+/// SLH-DSA key. Testnet only as of 2026-12-30.
+pub const CORE: &str = "/core";
 
 /// Posts a JSON body to `path` (`/info`, `/exchange` or `/explorer`) on one network and
 /// returns the answer's text. [`crate::client::Client`] implements it behind
@@ -83,6 +86,16 @@ pub async fn info<R: DeserializeOwned>(transport: &impl Transport, request: Stri
 /// caller: a second post of a timed-out action could move the money twice.
 pub async fn exchange(transport: &impl Transport, body: String) -> Result<Accepted, ApiError> {
     let text = transport.post(EXCHANGE, body).await?;
+    match ExchangeResponse::parse(&text)? {
+        ExchangeResponse::Ok(accepted) => Ok(accepted),
+        ExchangeResponse::Err(reason) => Err(ApiError::Refused(reason)),
+    }
+}
+
+/// Posts a signed body to `/core`, once, as [`exchange`] does to `/exchange`. The answer has the
+/// same form.
+pub async fn core(transport: &impl Transport, body: String) -> Result<Accepted, ApiError> {
+    let text = transport.post(CORE, body).await?;
     match ExchangeResponse::parse(&text)? {
         ExchangeResponse::Ok(accepted) => Ok(accepted),
         ExchangeResponse::Err(reason) => Err(ApiError::Refused(reason)),

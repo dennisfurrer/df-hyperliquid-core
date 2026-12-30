@@ -30,6 +30,8 @@
 // A test crate: clippy's allowance for tests covers `#[test]` functions only, not their helpers.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
+#[cfg(feature = "slh")]
+mod core;
 mod user_signed;
 
 use std::cell::RefCell;

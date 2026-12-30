@@ -112,8 +112,8 @@ impl<H: Http, S: Signer> Client<H, S> {
         Ok(action.body(&signature, network))
     }
 
-    /// When an L1 action signed now expires, if this client sets a time.
-    fn expiry(&self) -> Option<u64> {
+    /// When an action signed now expires, if this client sets a time.
+    pub(super) fn expiry(&self) -> Option<u64> {
         self.lifetime.map(|ms| (self.clock)().saturating_add(ms))
     }
 

@@ -6,6 +6,7 @@ Which part of this guide applies depends on the version you start from:
 
 | From | What changes |
 |---|---|
+| 1.1.x | Nothing public is removed or renamed. `ActionKind`, `Why` and `msgpack::Value` gain a variant each; all three are `#[non_exhaustive]`. |
 | 0.2.8, 1.0.0 | Nothing public is removed or renamed. Some items are deprecated, and some results are different. See [From 1.0 to 1.1](#from-10-to-11). |
 | 0.1.0, 0.1.1 | Enums and the types the crate returns are `#[non_exhaustive]`. See [From 0.1 to 0.2](#from-01-to-02). |
 | 0.0.9-beta to 0.0.12-beta | Nothing public was removed or renamed. A few enums gained variants, one method is deprecated and two checks count bytes. See [From 0.0.9-beta or later](#from-009-beta-or-later). |

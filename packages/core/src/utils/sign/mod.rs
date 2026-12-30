@@ -1,5 +1,6 @@
 //! Signing primitives: keccak, msgpack, EIP-712, L1 actions, user-signed actions and multi-sig.
 pub mod breakdown;
+pub mod core;
 pub mod eip712;
 pub mod keccak;
 pub mod l1;

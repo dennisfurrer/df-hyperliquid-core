@@ -47,16 +47,19 @@ fn only_a_missing_answer_or_a_5xx_leaves_open_whether_an_action_landed() {
     }
 }
 
-/// What carries a signature is a post to `/exchange` or a raw HyperEVM transaction, and only
-/// that is refused, and only by an `offline` build.
+/// What carries a signature is a post to `/exchange` or `/core` or a raw HyperEVM transaction, and
+/// only that is refused, and only by an `offline` build.
 #[test]
 fn what_is_signed_is_a_post_to_exchange_or_a_raw_transaction() {
     let raw = r#"{"jsonrpc":"2.0","id":1,"method":"eth_sendRawTransaction","params":["0x02"]}"#;
+    let raw2 = r#"{"jsonrpc":"2.0","id":1,"method":"eth_sendRawTransaction2","params":["0x02",{}]}"#;
     let call = r#"{"jsonrpc":"2.0","id":1,"method":"eth_call","params":[]}"#;
     for (request, signed) in [
         (Request::post_json("https://api.hyperliquid.xyz/exchange", "{}".to_owned()), true),
         (Request::post_json("https://api.hyperliquid.xyz/exchange/", "{}".to_owned()), true),
         (Request::post_json("https://rpc.hyperliquid.xyz/evm", raw.to_owned()), true),
+        (Request::post_json("https://api.hyperliquid-testnet.xyz/core", "{}".to_owned()), true),
+        (Request::post_json("https://rpc.hyperliquid-testnet.xyz/evm", raw2.to_owned()), true),
         (Request::post_json("https://api.hyperliquid.xyz/info", "{}".to_owned()), false),
         (Request::post_json("https://rpc.hyperliquid.xyz/evm", call.to_owned()), false),
         (Request::get("https://api.hyperliquid.xyz/exchange"), false),

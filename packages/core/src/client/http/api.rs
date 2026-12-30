@@ -8,11 +8,11 @@ use std::sync::{Mutex, MutexGuard, PoisonError};
 use crate::client::Clock;
 use crate::client::explorer::EXPLORER;
 use crate::client::http::limit::{Gate, Meter, Spent, action_weight, base_weight, per_items, read_weight};
-use crate::client::http::transport::{EXCHANGE, Http, INFO, Request, Transport, TransportError};
+use crate::client::http::transport::{CORE, EXCHANGE, Http, INFO, Request, Transport, TransportError};
 use crate::client::network::Network;
 use crate::utils::json::Json;
 
-/// How the meter names a post to `/exchange`.
+/// How the meter names a post to `/exchange` or `/core`.
 const EXCHANGE_KIND: &str = "exchange";
 
 #[derive(Debug, Default)]
@@ -87,7 +87,7 @@ impl<H: Http> Api<H> {
             EXPLORER => self.network.explorer_url().to_owned(),
             _ => format!("{}{path}", self.network.api_url()),
         };
-        self.go(&self.limiter, url, path != EXCHANGE, body).await
+        self.go(&self.limiter, url, path != EXCHANGE && path != CORE, body).await
     }
 
     /// Past the gate, then to `url`. A read near the limit is held back as
@@ -169,10 +169,10 @@ const fn rate_limited(retry_after_ms: Option<u64>) -> TransportError {
     TransportError::RateLimited { retry_after_ms }
 }
 
-/// The orders, cancels or modifies an `/exchange` body batches.
+/// The orders, cancels or modifies an `/exchange` body (`action`) or a `/core` body (`a`) batches.
 fn batched(body: &str) -> usize {
     let Ok(body) = Json::parse(body) else { return 0 };
-    let Some(action) = body.get("action") else { return 0 };
+    let Some(action) = body.get("action").or_else(|| body.get("a")) else { return 0 };
     ["orders", "cancels", "modifies"]
         .iter()
         .find_map(|key| action.get(key).and_then(Json::as_array))

@@ -4,6 +4,8 @@
 //! streams on native targets and in Cloudflare Workers, and which peers a node sends its data to first
 //! ([`gossip`]).
 
+#[cfg(feature = "slh")]
+mod core;
 pub mod evm;
 pub mod explorer;
 pub mod gossip;
@@ -27,7 +29,7 @@ use std::sync::{Mutex, PoisonError};
 
 pub use http::{
     Accepted, ApiError, ExchangeResponse, Http, Method, OFFLINE, Request, Response, Spent, Status, Transport,
-    TransportError, exchange, info, info_request, user_request,
+    TransportError, core, exchange, info, info_request, user_request,
 };
 pub use network::{
     L1_CHAIN_ID, MAINNET_HYPE, MAINNET_USDC, Network, TESTNET_HYPE, TESTNET_USDC, Token, USDC_INDEX, UnknownNetwork,

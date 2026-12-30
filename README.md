@@ -38,7 +38,7 @@ df-hyperliquid-core
 ├── account         what an address holds and who may sign for it
 │   ├── holdings    perps, spot, outcomes, worth, what an order may use
 │   ├── history     fills, orders, ledger, portfolio, fees
-│   ├── keys        signers, API wallets, multi-sig, builder approvals
+│   ├── keys        signers, API wallets, multi-sig, builder approvals, SLH-DSA keys
 │   └── settings    margin mode, subaccounts, referrals, display name, rate limits
 ├── trade           orders on every market
 │   ├── orders      market, limit, trigger, TP/SL, scale, TWAP, close
@@ -92,6 +92,7 @@ graph TB
 | `grpc` | no | gRPC server-streaming calls with typed messages, for Dwellir's market streams. The protocol has no I/O and no dependencies; with `native` it adds a TLS stream over tokio and rustls. |
 | `workers` | no | gRPC in Cloudflare Workers, over a socket from `connect()` in `cloudflare:sockets`. Implies `web` and `grpc`; wasm32 only, and only a Worker can load the module. |
 | `secp256k1` | no | On native targets, signing and recovery through libsecp256k1, the C library Bitcoin Core uses: about 1.4 times as fast to sign and twice as fast to recover, with the same bytes. Needs a C compiler for the target, which matters for musl and cross builds. No effect on wasm. |
+| `slh` | no | Beta, testnet only. Actions sent to the venue's `/core`, signed by the account's ECDSA key and, once the address has set one, an SLH-DSA-SHA2-128s key, a signature scheme meant to hold against quantum computers. Pure Rust (RustCrypto's `slh-dsa`), on native and wasm. An SLH-DSA signature takes about 70 ms and is 7,856 bytes. The venue's spec for `/core` is still changing, so this may change in a minor release. |
 | `offline` | no | The transports refuse anything signed, over HTTP and the websocket, for a dependent's test build. |
 
 ## Examples
@@ -246,7 +247,7 @@ The direct frame reader is also checked against 5,500 recorded mainnet frames in
 |---|---|
 | `just check` | format, lint, unit, conformance, mocked, gRPC against recorded Dwellir messages, the browser transport in Node, docs; with and without `secp256k1`, and for wasm and Workers |
 | `just live` | the live suite against mainnet, each answer held against its recording |
-| `just testnet` | every action posted to testnet, alone and inside a multi-sig, to see that the node hashes it as signed |
+| `just testnet` | every action posted to testnet, alone and inside a multi-sig, and to `/core` with and without an SLH-DSA key, to see that the node hashes it as signed |
 | `just cover` | line coverage of everything but the live suite |
 | `just fuzz <target> <secs>` | one fuzz target (`decode`, `dec` or `backends`), on nightly with cargo-fuzz |
 

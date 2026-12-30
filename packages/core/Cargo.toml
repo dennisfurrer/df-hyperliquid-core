@@ -23,6 +23,7 @@ k256 = { workspace = true, optional = true }
 k256_0_13 = { workspace = true, optional = true }
 primeorder = { workspace = true, optional = true }
 zeroize = { workspace = true, optional = true }
+slh-dsa = { workspace = true, optional = true }
 reqwest = { workspace = true, optional = true }
 tokio = { workspace = true, optional = true, features = ["rt", "sync", "time", "macros", "net", "io-util"] }
 tokio-tungstenite = { workspace = true, optional = true }
@@ -53,6 +54,11 @@ sign = ["dep:k256", "dep:k256_0_13", "dep:primeorder", "dep:zeroize", "dep:getra
 # `cc` crate, so the build needs a C compiler for the target (mind musl and cross builds). No
 # effect on wasm, which keeps k256.
 secp256k1 = ["sign", "dep:secp256k1"]
+# Testnet only, beta: actions sent to the venue's `/core`, signed by the account's ECDSA key and, once
+# the address has set one, by an SLH-DSA-SHA2-128s key, a signature scheme meant to hold against
+# quantum computers. Pure Rust (RustCrypto's slh-dsa). An SLH-DSA signature takes about 70 ms and is
+# 7,856 bytes. The venue's spec for `/core` is still changing, so this may change in a minor release.
+slh = ["sign", "dep:slh-dsa"]
 # HTTP and websocket for native programs (reqwest, tokio-tungstenite), and with `grpc` its TLS
 # stream (tokio-rustls).
 native = [
@@ -79,8 +85,8 @@ workers = [
     "web-sys/WritableStream",
     "web-sys/WritableStreamDefaultWriter",
 ]
-# The transports refuse whatever is signed: a post to `/exchange` and a raw HyperEVM transaction
-# come back as `TransportError::Offline` before anything goes out. For a dependent's test build,
+# The transports refuse whatever is signed: a post to `/exchange` or `/core` and a raw HyperEVM
+# transaction come back as `TransportError::Offline` before anything goes out. For a dependent's test build,
 # as a dev-dependency feature, so no test can move money.
 offline = []
 # For this crate's own live suite only: exposes `live::reads_directly`, hidden from the docs. A
@@ -120,6 +126,10 @@ required-features = ["native", "sign"]
 [[example]]
 name = "web_book"
 required-features = ["web"]
+
+[[example]]
+name = "quantum-safe-demo"
+required-features = ["web", "slh"]
 
 [[example]]
 name = "quickstart"

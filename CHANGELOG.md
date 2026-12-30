@@ -2,6 +2,27 @@
 
 All notable changes to df-hyperliquid-core. Versions follow [semantic versioning](https://semver.org) from 0.1.0.
 
+## Unreleased
+
+Nothing public is removed or renamed. A beta: the venue's `/core` is on testnet only, and its spec may change again, so what the `slh` feature adds may change before 1.2.0.
+
+Added:
+
+- The `slh` feature, off by default: actions sent to `/core`, the venue's next write endpoint, which takes a second signature from an address that has set an SLH-DSA-SHA2-128s key, a signature scheme meant to hold against quantum computers (FIPS 205). Pure Rust, through RustCrypto's `slh-dsa`, on native targets and wasm. An SLH-DSA signature takes about 70 ms (Apple M5 Max, release build) and is 7,856 bytes.
+- `account::SlhKey`: generate, back up (`to_bytes`), load (`from_bytes`), sign hedged or deterministically with the context `Hyperliquid`, prove possession for `setAuthState`, and sign a HyperEVM transaction for `eth_sendRawTransaction2`.
+- `account::CoreSigner`: an ECDSA key and, once its address has set one, its SLH-DSA key, acting for an account (also as one of its API wallets), a subaccount or a vault (`utils::sign::core::ActsFor`). It is also a `Signer`, so the same `Client` sends to `/exchange` until a key is set.
+- `Client::send_core`, `sign_core`, `send_core_user`, `set_slh_key` and `clear_slh_key`, for a client whose signer is a `CoreSigner`; `client::core` posts a signed body once.
+- `account::SetAuthState`, the action that sets, replaces or clears the key, and `ActionKind::SetAuthState`, which only the address's own key signs (`Why::SignersOwnKey`).
+- `utils::sign::core`: the payload both keys sign, the ECDSA digest, the key message, the HyperEVM message and the request body. Each reproduces the examples of the venue's reference program `hyperliquid-dex/slh-auth-example` (2026-12-24) byte for byte, SLH-DSA signatures included, and the testnet node recovers this crate's signer from each request in `just testnet`.
+- `client::evm::rpc::eth::send_raw_transaction2` and `Rpc::send_raw_transaction2`.
+- `msgpack::Value::Base64`: bytes as `bin` in msgpack and standard base64 in JSON, as `/core` writes an SLH-DSA signature; `utils::base64::encode`.
+- `examples/quantum-safe-demo`: a page that runs the same steps on testnet twice, side by side. Pre-quantum: a browser wallet approves an agent, and the agent moves funds through `/exchange`. Post-quantum: an account whose ECDSA and SLH-DSA keys the page holds sets its SLH-DSA key, approves an agent, and the agent moves funds through `/core`. It shows each signature's size and signing time, where each key and value is kept, and every request. The signing is this crate compiled to wasm (`examples/quantum-safe-demo.rs` in the package).
+
+Changed:
+
+- A post to `/core` is weighed as an action by the rate-limit meter, never held back as a read, and the `offline` feature refuses it, as it does `eth_sendRawTransaction2`.
+- `account::auth_state`'s docs describe `/core`.
+
 ## 1.1.2
 
 No code changes to the crate.

@@ -6,6 +6,7 @@ use crate::client::evm::rpc::{BlockTag, CallRequest, LogFilter, Query, RpcError,
 use crate::client::evm::u256::{B256, U256};
 use crate::client::{Http, Network, Request, TransportError};
 use crate::utils::Address;
+use crate::utils::sign::core::SlhAuth;
 
 /// One chain's JSON-RPC: a URL and the wire to it.
 #[derive(Debug, Clone)]
@@ -100,6 +101,12 @@ impl<H: Http> Rpc<H> {
     /// for its receipt by [`crate::client::evm::tx::tx_hash`] before sending it again.
     pub async fn send_raw_transaction(&self, raw: &[u8]) -> Result<B256, RpcError> {
         self.run(eth::send_raw_transaction(raw)).await
+    }
+
+    /// [`Rpc::send_raw_transaction`] for an address that has set an SLH-DSA key:
+    /// [`eth::send_raw_transaction2`]. Sent once, as that is.
+    pub async fn send_raw_transaction2(&self, raw: &[u8], slh: &SlhAuth) -> Result<B256, RpcError> {
+        self.run(eth::send_raw_transaction2(raw, slh)).await
     }
 
     /// Runs [`eth::receipt`]: `None` until the transaction is mined.

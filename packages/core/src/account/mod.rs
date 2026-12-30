@@ -25,11 +25,13 @@ pub use holdings::{
 pub use keys::{
     ActionKind, Agent, AgentName, ApproveAgent, ApproveBuilderFee, AuthState, BUILDER_MINIMUM, BadAgentName, BadExpiry,
     BadSigners, ConvertToMultiSigUser, Key, MAX_AGENT_VALIDITY_MS, MultiSigSigners, NotReady, Readiness, Refused,
-    Reused, Role, SignError, Signature, Signer, Signers, Why, approved_builders, approved_builders_request, auth_state,
-    auth_state_request, builder_readiness, extra_agents, extra_agents_request, fresh_agent, max_builder_fee,
-    max_builder_fee_request, may_sign, multi_sig_signers, multi_sig_signers_request, readiness, role, role_request,
-    split_valid_until,
+    Reused, Role, SetAuthState, SignError, Signature, Signer, Signers, Why, approved_builders,
+    approved_builders_request, auth_state, auth_state_request, builder_readiness, extra_agents, extra_agents_request,
+    fresh_agent, max_builder_fee, max_builder_fee_request, may_sign, multi_sig_signers, multi_sig_signers_request,
+    readiness, role, role_request, split_valid_until,
 };
+#[cfg(feature = "slh")]
+pub use keys::{CoreSigner, SLH_SECRET_KEY_LEN, SlhKey};
 #[cfg(feature = "sign")]
 pub use keys::{LocalKey, recover, verify};
 pub use settings::{

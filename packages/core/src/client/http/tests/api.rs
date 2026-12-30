@@ -7,7 +7,7 @@ use std::future::{Future, pending};
 use std::task::{Context, Poll, Waker};
 
 use crate::client::http::limit::LIMIT;
-use crate::client::http::transport::{EXCHANGE, INFO, Transport};
+use crate::client::http::transport::{CORE, EXCHANGE, INFO, Transport};
 use crate::client::{Client, Http, Network, Request, Response, TransportError};
 use crate::test_support::{Wire, block_on, ok};
 
@@ -35,6 +35,17 @@ fn every_post_goes_to_the_client_s_network_and_is_weighed_by_what_it_carries() {
         let kinds: Vec<(&str, u32)> = spent.kinds.iter().map(|kind| (kind.name.as_str(), kind.weight)).collect();
         assert_eq!(kinds, [("userFills", 22), ("exchange", 2), ("l2Book", 2)], "only what is charged per item");
     }
+}
+
+/// A post to `/core` is an action: never held back as a read, and weighed by the batch under `a`.
+#[test]
+fn a_post_to_core_is_weighed_as_an_action() {
+    let orders = format!(r#"{{"a":{{"type":"order","orders":[{}]}},"n":1}}"#, vec!["{}"; 45].join(","));
+    let client = Client::reader(Wire::always("{}"), Network::Testnet, clock);
+    block_on(client.post(CORE, orders)).unwrap();
+    assert_eq!(client.http().bodies()[0].0, "https://api.hyperliquid-testnet.xyz/core");
+    let kinds: Vec<(String, u32)> = client.spent().kinds.iter().map(|kind| (kind.name.clone(), kind.weight)).collect();
+    assert_eq!(kinds, [("exchange".to_owned(), 2)]);
 }
 
 /// A warm is one `exchangeStatus` read to the network's `/info`, the host actions go to, weighed 2 like

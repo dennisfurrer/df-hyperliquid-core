@@ -6,11 +6,13 @@ fmt:
 # Every configuration whose code differs: default with the browser transport, gRPC and the live
 # suite's hook, and the libsecp256k1 backend.
 clippy:
-    cargo clippy --workspace --all-targets --features web,grpc,__test-internals -- -D warnings
-    cargo clippy --workspace --all-targets --features secp256k1 -- -D warnings
+    cargo clippy --workspace --all-targets --features web,grpc,__test-internals,slh -- -D warnings
+    cargo clippy --workspace --all-targets --features secp256k1,slh -- -D warnings
 
 wasm:
     cargo clippy -p df-hyperliquid-core --no-default-features --features sign,web --target wasm32-unknown-unknown -- -D warnings
+    # SLH-DSA for `/core`, pure Rust, so it builds for the browser too.
+    cargo clippy -p df-hyperliquid-core --no-default-features --features sign,web,slh --target wasm32-unknown-unknown -- -D warnings
     # `secp256k1` changes nothing on wasm, which keeps k256.
     cargo clippy -p df-hyperliquid-core --no-default-features --features sign,web,secp256k1 --target wasm32-unknown-unknown -- -D warnings
     # gRPC over a Cloudflare Worker's socket.
@@ -23,6 +25,8 @@ test:
     # The examples' own unit tests: the market maker's quoting, inventory, timing and safety logic.
     cargo test -p df-hyperliquid-core --examples
     cargo test -p df-hyperliquid-core --features offline --lib -- offline what_is_signed
+    # `/core`: the venue's reference examples, SLH-DSA signatures included, and a client posting to it.
+    cargo test -p df-hyperliquid-core --features slh --lib -- core slh signers
     cargo test -p df-hyperliquid-core --lib -- --ignored mainnet_corpus
     cargo test -p df-hyperliquid-core --features secp256k1 --lib --test stack
     # gRPC: protobuf, HTTP/2, HPACK, the calls, and the recorded Dwellir messages in fixtures/dwellir.
@@ -37,9 +41,10 @@ live:
     cargo test -p df-hyperliquid-core --features __test-internals --test live -- --ignored --test-threads 1
 
 # Against testnet: every L1 action in vectors/ signed by a new key with no account and posted
-# to /exchange. The node must read each one and recover the key's address. Nothing can execute.
+# to /exchange, and actions posted to /core with and without an SLH-DSA key. The node must read
+# each one and recover the key's address. Nothing can execute.
 testnet:
-    cargo test -p df-hyperliquid-core --test testnet -- --ignored --nocapture
+    cargo test -p df-hyperliquid-core --features slh --test testnet -- --ignored --nocapture
 
 # Line coverage of the unit, conformance and mocked suites.
 cover:

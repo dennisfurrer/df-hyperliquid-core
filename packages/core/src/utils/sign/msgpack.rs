@@ -5,8 +5,8 @@ use std::borrow::Cow;
 
 use serde::ser::{Serialize, SerializeMap, SerializeSeq, Serializer};
 
-use crate::utils::hex;
 use crate::utils::json::Json;
+use crate::utils::{base64, hex};
 
 /// A msgpack value, the parts of the format an action uses. No floats.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -29,6 +29,9 @@ pub enum Value {
     /// Bytes, msgpack's `bin`; `0x` and hex in JSON. The venue hashes the data of a
     /// `sendToEvmWithData` so inside a multi-sig.
     Bytes(Vec<u8>),
+    /// Bytes, msgpack's `bin` as [`Value::Bytes`], but standard base64 with `=` padding in JSON: how
+    /// `/core` writes an SLH-DSA signature.
+    Base64(Vec<u8>),
 }
 
 impl Value {
@@ -57,6 +60,7 @@ impl Value {
             Value::Array(items) => Json::Array(items.iter().map(Value::to_json).collect()),
             Value::Map(map) => map.to_json(),
             Value::Bytes(bytes) => Json::String(hex::encode_prefixed(bytes)),
+            Value::Base64(bytes) => Json::String(base64::encode(bytes)),
         }
     }
 }
@@ -209,7 +213,7 @@ pub fn write(value: &Value, out: &mut Vec<u8>) {
             }
         }
         Value::Map(map) => write_map(map, out),
-        Value::Bytes(bytes) => write_bytes(bytes, out),
+        Value::Bytes(bytes) | Value::Base64(bytes) => write_bytes(bytes, out),
     }
 }
 
@@ -321,7 +325,8 @@ impl Serialize for Value {
             Value::Bytes(bytes) if serializer.is_human_readable() => {
                 serializer.serialize_str(&hex::encode_prefixed(bytes))
             }
-            Value::Bytes(bytes) => serializer.serialize_bytes(bytes),
+            Value::Base64(bytes) if serializer.is_human_readable() => serializer.serialize_str(&base64::encode(bytes)),
+            Value::Bytes(bytes) | Value::Base64(bytes) => serializer.serialize_bytes(bytes),
         }
     }
 }

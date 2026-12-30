@@ -9,6 +9,6 @@ pub mod transport;
 pub(crate) use api::Api;
 pub use limit::{Kind, Spent};
 pub use transport::{
-    Accepted, ApiError, EXCHANGE, ExchangeResponse, Http, INFO, Method, OFFLINE, Request, Response, Status, Transport,
-    TransportError, exchange, info, info_request, user_request,
+    Accepted, ApiError, CORE, EXCHANGE, ExchangeResponse, Http, INFO, Method, OFFLINE, Request, Response, Status,
+    Transport, TransportError, core, exchange, info, info_request, user_request,
 };

@@ -7,6 +7,7 @@ use crate::client::evm::rpc::query::{
 };
 use crate::client::evm::rpc::{BlockTag, CallRequest, LogFilter, Query};
 use crate::client::evm::u256::{B256, U256};
+use crate::utils::sign::core::SlhAuth;
 use crate::utils::{Address, Json, hex};
 
 fn query<T>(method: &'static str, params: Vec<Json>, read: fn(&str) -> Result<T, String>) -> Query<T> {
@@ -73,6 +74,14 @@ pub fn call(call: &CallRequest, block: BlockTag) -> Query<Vec<u8>> {
 #[must_use]
 pub fn send_raw_transaction(raw: &[u8]) -> Query<B256> {
     query("eth_sendRawTransaction", vec![Json::String(hex::encode_prefixed(raw))], json)
+}
+
+/// `eth_sendRawTransaction2`: a transaction from an address that has set an SLH-DSA key, with that
+/// key's signature over it (`SlhKey::sign_evm` with the `slh` feature). The hash the node took it
+/// under. Testnet only as of 2026-12-30.
+#[must_use]
+pub fn send_raw_transaction2(raw: &[u8], slh: &SlhAuth) -> Query<B256> {
+    query("eth_sendRawTransaction2", vec![Json::String(hex::encode_prefixed(raw)), slh.to_map().to_json()], json)
 }
 
 /// `eth_getTransactionReceipt`: `None` until it is mined.

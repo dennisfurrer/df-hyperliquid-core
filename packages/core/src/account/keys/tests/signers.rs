@@ -9,12 +9,13 @@ const ADDITIONS: &str = include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/vecto
 const SESSION: &str = include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/vectors/session.json"));
 
 /// User-signed actions recover to the agent, which holds nothing; subaccount actions, opening a
-/// vault and HIP-4 splits would open or drain the wrong account; an agent signs every other L1 action
-/// for its master, and the account's own key signs anything.
+/// vault and HIP-4 splits would open or drain the wrong account; `setAuthState` sets the key of whoever
+/// signs it; an agent signs every other L1 action for its master, and the account's own key signs
+/// anything.
 #[test]
 fn each_kind_is_signed_by_the_keys_its_rule_allows() {
-    use Why::{UserSigned, WrongAccount};
-    let rules: [(&str, Option<Why>); 51] = [
+    use Why::{SignersOwnKey, UserSigned, WrongAccount};
+    let rules: [(&str, Option<Why>); 52] = [
         ("order", None),
         ("cancel", None),
         ("cancelByCloid", None),
@@ -66,6 +67,7 @@ fn each_kind_is_signed_by_the_keys_its_rule_allows() {
         ("linkStakingUser", Some(UserSigned)),
         ("stakingLinkDisableTradingUser", Some(UserSigned)),
         ("userPortfolioMargin", Some(UserSigned)),
+        ("setAuthState", Some(SignersOwnKey)),
     ];
     assert_eq!(ActionKind::all().len(), rules.len());
     for ((wire, why), &kind) in rules.into_iter().zip(ActionKind::all()) {

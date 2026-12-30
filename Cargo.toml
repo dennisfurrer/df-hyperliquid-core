@@ -35,6 +35,9 @@ zeroize = "1.9.0"
 secp256k1 = { version = "0.31.1", default-features = false, features = ["std", "recovery"] }
 # k256 reaches getrandom 0.2; on wasm32 it needs the js backend.
 getrandom02 = { package = "getrandom", version = "0.2.17", features = ["js"] }
+# SLH-DSA (FIPS 205), pure Rust, for the `slh` feature: the second signature `/core` takes from an
+# address that has set a post-quantum key. `zeroize` wipes the secret key on drop.
+slh-dsa = { version = "0.2.0", default-features = false, features = ["zeroize"] }
 
 reqwest = { version = "0.12.28", default-features = false, features = ["rustls-tls", "http2"] }
 tokio = { version = "1.53.3", default-features = false }
@@ -79,3 +82,14 @@ todo = "deny"
 unimplemented = "deny"
 dbg_macro = "deny"
 float_cmp = "warn"
+
+# SLH-DSA hashes thousands of times per signature: unoptimised, one takes about 5 s, so the `slh`
+# feature's tests would take minutes. These hold only for builds in this workspace.
+[profile.dev.package.slh-dsa]
+opt-level = 3
+[profile.dev.package.sha2]
+opt-level = 3
+[profile.dev.package.hybrid-array]
+opt-level = 3
+[profile.dev.package.digest]
+opt-level = 3

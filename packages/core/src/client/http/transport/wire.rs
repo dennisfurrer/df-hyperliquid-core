@@ -64,12 +64,15 @@ impl Request {
         find_header(&self.headers, name)
     }
 
-    /// Whether it carries a signature: a post to `/exchange`, or a raw HyperEVM transaction.
+    /// Whether it carries a signature: a post to `/exchange` or `/core`, or a raw HyperEVM transaction
+    /// (`eth_sendRawTransaction`, and `eth_sendRawTransaction2` with an SLH-DSA signature).
     #[must_use]
     pub fn is_signed(&self) -> bool {
         const RAW: &[u8] = b"eth_sendRawTransaction";
+        let path = self.url.trim_end_matches('/');
         self.method == Method::Post
-            && (self.url.trim_end_matches('/').ends_with("/exchange")
+            && (path.ends_with("/exchange")
+                || path.ends_with("/core")
                 || self.body.windows(RAW.len()).any(|window| window == RAW))
     }
 

@@ -1,6 +1,7 @@
 //! Helpers every Hyperliquid app needs: exact decimals, price and size rounding, asset ids, units, time, hex, nonces and signing primitives.
 pub mod address;
 pub mod asset;
+pub mod base64;
 pub mod dec;
 pub mod figure;
 pub mod hex;

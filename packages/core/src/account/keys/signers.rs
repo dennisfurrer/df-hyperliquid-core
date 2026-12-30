@@ -110,6 +110,8 @@ pub enum ActionKind {
     StakingLinkDisableTradingUser,
     /// `userPortfolioMargin`: turn portfolio margin on or off.
     UserPortfolioMargin,
+    /// `setAuthState`: set, replace or clear the address's SLH-DSA key. `/core` only.
+    SetAuthState,
 }
 
 /// Which key signs: the one in hand.
@@ -149,6 +151,8 @@ pub enum Why {
     UserSigned,
     /// An agent's would open or drain the wrong account.
     WrongAccount,
+    /// It sets a key for the address that signs it, so an agent's would set the agent's key.
+    SignersOwnKey,
 }
 
 impl Why {
@@ -158,6 +162,9 @@ impl Why {
         match self {
             Why::UserSigned => "an agent's signature recovers to the agent, which holds nothing",
             Why::WrongAccount => "an agent's would open or drain the wrong account",
+            Why::SignersOwnKey => {
+                "it sets a key for the address that signs it, so an agent's would set the agent's key"
+            }
         }
     }
 }
@@ -234,6 +241,7 @@ const EVERY: &[ActionKind] = &[
     ActionKind::LinkStakingUser,
     ActionKind::StakingLinkDisableTradingUser,
     ActionKind::UserPortfolioMargin,
+    ActionKind::SetAuthState,
 ];
 
 impl ActionKind {
@@ -341,6 +349,7 @@ impl ActionKind {
             ActionKind::LinkStakingUser => "linkStakingUser",
             ActionKind::StakingLinkDisableTradingUser => "stakingLinkDisableTradingUser",
             ActionKind::UserPortfolioMargin => "userPortfolioMargin",
+            ActionKind::SetAuthState => "setAuthState",
         }
     }
 
@@ -398,6 +407,7 @@ impl ActionKind {
             | ActionKind::SubAccountModify
             | ActionKind::CreateVault
             | ActionKind::UserOutcome => Some(Why::WrongAccount),
+            ActionKind::SetAuthState => Some(Why::SignersOwnKey),
             _ => None,
         }
     }
