@@ -1,0 +1,85 @@
+/* Design tokens. Spacing on a 4px base; type scale; radii. Colours come in stage 3. */
+:root {
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --space-7: 48px;
+  --space-8: 64px;
+  --space-9: 96px;
+
+  --text-xs: 12px;
+  --text-sm: 14px;
+  --text-md: 16px;
+  --text-lg: 20px;
+  --text-xl: 24px;
+  --text-2xl: 32px;
+
+  --radius-container: 8px;
+  --radius-button: 6px;
+  --radius-input: 4px;
+
+  --font-body: "Inter", system-ui, sans-serif;
+  --font-mono: ui-monospace, "SF Mono", Menlo, monospace;
+
+  /* Layout sizes, stage 1. */
+  --page-pad: var(--space-4);
+  --column-gap: var(--space-2);
+  --topbar-h: 56px;
+  --column-head-h: 48px;
+  --row-h: 72px;
+  --container-max: 1120px;
+}
+
+@media (min-width: 768px) {
+  :root {
+    --page-pad: var(--space-5);
+    --column-gap: var(--space-4);
+    --row-h: 80px;
+  }
+}
+
+@media (min-width: 1100px) {
+  :root {
+    --page-pad: var(--space-6);
+    --column-gap: var(--space-5);
+  }
+}
+
+/* Colours. The pre-quantum side is blue, the post-quantum side green. */
+:root {
+  color-scheme: light dark;
+  --bg: #ffffff;
+  --text: #0f172a;
+  --muted: #64748b;
+  --faint: #cbd5e1;
+  --line: #e2e8f0;
+  --field: #ffffff;
+  --pre: #2563eb;
+  --post: #047857;
+  --on-accent: #ffffff;
+  --danger: #b91c1c;
+  --focus: #0f172a;
+  --extra-tint: rgba(4, 120, 87, 0.05);
+  --extra-faint: rgba(4, 120, 87, 0.35);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0b1017;
+    --text: #e2e8f0;
+    --muted: #94a3b8;
+    --faint: #475569;
+    --line: #1e293b;
+    --field: #111827;
+    --pre: #60a5fa;
+    --post: #34d399;
+    --on-accent: #0b1017;
+    --danger: #f87171;
+    --focus: #e2e8f0;
+    --extra-tint: rgba(52, 211, 153, 0.06);
+    --extra-faint: rgba(52, 211, 153, 0.35);
+  }
+}
